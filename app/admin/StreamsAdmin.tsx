@@ -2,7 +2,8 @@
 // The streams on the site: add a Twitch or YouTube link, name it, put them in
 // order, hide one for a while, or take it off. Saved as one list.
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, Check, ExternalLink, Eye, EyeOff, Loader2, LogOut, Plus, Trash2, TriangleAlert } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, ExternalLink, Eye, EyeOff, Loader2, Plus, Trash2, TriangleAlert } from 'lucide-react';
+import AdminHeader from '@/components/AdminHeader';
 import { defaultTitle, parseStream, watchUrl, type Stream } from '@/lib/stream-url';
 
 type Row = { id: string; title: string; url: string; hidden: boolean };
@@ -69,7 +70,6 @@ export default function StreamsAdmin() {
     }
     setBusy(false);
   };
-  const logout = async () => { await fetch('/api/admin/logout', { method: 'POST' }); window.location.href = '/admin/login'; };
 
   // Leaving with unsaved changes asks first
   useEffect(() => {
@@ -81,15 +81,7 @@ export default function StreamsAdmin() {
 
   return (
     <main className="mx-auto max-w-3xl px-4 pb-32 pt-6 sm:px-6 sm:pt-10">
-      <header className="flex items-center gap-3">
-        <span className="flex h-8 w-8 items-center justify-center rounded-md bg-accent text-xs font-black text-white">W</span>
-        <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-semibold tracking-[-0.02em]">Streams</h1>
-          <p className="text-[13px] text-muted">What plays on the Watch page, in this order.</p>
-        </div>
-        <a href="/" target="_blank" className="hidden h-10 items-center gap-1.5 rounded-lg px-3 text-sm text-muted hover:text-ink sm:flex"><ExternalLink className="h-4 w-4" /> View site</a>
-        <button type="button" onClick={() => void logout()} className="flex h-10 items-center gap-1.5 rounded-lg px-3 text-sm text-muted hover:text-ink"><LogOut className="h-4 w-4" /> Sign out</button>
-      </header>
+      <AdminHeader title="Streams" text="What plays on the Watch page, in this order." current="/admin" />
 
       {storage === 'missing' && <p className="mt-5 flex gap-2 rounded-lg border border-live/40 bg-live/10 px-3 py-2.5 text-sm"><TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-live" /> No database is set up, so nothing can be saved. On Vercel, open this project’s Storage tab and add Upstash for Redis.</p>}
       {storage === 'file' && <p className="mt-5 rounded-lg border border-line bg-panel px-3 py-2.5 text-[13px] text-muted">Running on this computer without the database, so the streams are saved in <code className="font-mono">.data/streams.json</code>.</p>}

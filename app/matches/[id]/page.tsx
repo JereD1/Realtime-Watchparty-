@@ -65,7 +65,7 @@ export default async function MatchPage({ params }: Props) {
                 <p className="font-mono text-sm tabular-nums">{mm.team1_score ?? 0} – {mm.team2_score ?? 0}{winner && <span className="ml-2 font-sans text-muted">{winner.name} won</span>}</p>
               </header>
               {rows.length ? (
-                <div className="grid lg:grid-cols-2">
+                <div className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-2">
                   {[m.team1, m.team2].map((team) => {
                     const mine = rows.filter((s) => s.team_id === team._id).sort((a, b) => (b.kills ?? 0) - (a.kills ?? 0));
                     return (

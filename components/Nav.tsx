@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import Mark from './Mark';
 
 const LINKS = [
   { href: '/', label: 'Watch' },
@@ -16,7 +17,7 @@ export default function Nav() {
     <nav className="sticky top-0 z-40 border-b border-line bg-page/85 backdrop-blur-xl">
       <div className="mx-auto flex h-14 max-w-7xl items-center gap-3 px-4 sm:gap-6 sm:px-6">
         <Link href="/" className="flex shrink-0 items-center gap-2 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
-          <span className="flex h-7 w-7 items-center justify-center rounded-md bg-accent text-xs font-black text-white">W</span>
+          <Mark size={28} />
           <span className="hidden text-[15px] font-semibold tracking-[-0.02em] min-[380px]:inline">Watch Party</span>
         </Link>
         <div className="no-scrollbar ml-auto flex gap-1 overflow-x-auto sm:ml-0">

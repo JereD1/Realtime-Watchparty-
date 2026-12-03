@@ -3,13 +3,19 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Empty, Logo, MatchRow } from '@/components/bits';
 import LocalTime from '@/components/LocalTime';
-import { getBrackets, getMaps, getMatches, getPlayers, getStats, getTables, getTeams, getTournament, order, type Bracket, type Match, type Team } from '@/lib/realtime';
+import BracketView from '@/components/BracketView';
+import PrizeTable from '@/components/PrizeTable';
+import TeamsGrid from '@/components/TeamsGrid';
+import { getBrackets, getMaps, getMatches, getPlayers, getStats, getTables, getTeams, getTournament, order, type Team } from '@/lib/realtime';
 import { leaders, standings, type Row } from '@/lib/tables';
+import { participants } from '@/lib/participants';
+import { money, placeShort, placesOf, total } from '@/lib/prize-rules';
+import { getPrizes } from '@/lib/prizes';
 
 export const revalidate = 30;
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; sort?: string }> };
-const TABS = [['matches', 'Matches'], ['groups', 'Groups'], ['bracket', 'Bracket'], ['stats', 'Stats']] as const;
+const TABS = [['matches', 'Matches'], ['teams', 'Teams'], ['groups', 'Groups'], ['bracket', 'Bracket'], ['stats', 'Stats'], ['prizes', 'Prizes']] as const;
 type Tab = (typeof TABS)[number][0];
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -47,69 +53,38 @@ function Table({ title, rows, teams }: { title: string; rows: Row[]; teams: Map<
   );
 }
 
-function BracketView({ bracket, teams, matches }: { bracket: Bracket; teams: Map<string, Team>; matches: Map<string, Match> }) {
-  const slots = bracket.slots ?? [];
-  const parts = [...new Set(slots.map((s) => s.bracket_type ?? 'upper'))];
-  const name = (p: string) => (p === 'upper' ? (parts.length > 1 ? 'Upper bracket' : '') : p === 'lower' ? 'Lower bracket' : p === 'final' || p === 'grand' ? 'Grand final' : p);
-  return (
-    <section className="space-y-4">
-      {bracket.subtitle && <h3 className="text-[15px] font-semibold">{bracket.subtitle}</h3>}
-      {parts.map((p) => {
-        const mine = slots.filter((s) => (s.bracket_type ?? 'upper') === p);
-        const rounds = [...new Set(mine.map((s) => s.round))].sort((a, b) => a - b);
-        return (
-          <div key={p}>
-            {name(p) && <p className="mb-2 text-[13px] font-medium text-muted">{name(p)}</p>}
-            <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1">
-              {rounds.map((r) => (
-                <div key={r} className="flex w-[230px] shrink-0 flex-col justify-around gap-3">
-                  <p className="text-[12px] text-dim">Round {r}</p>
-                  {mine.filter((s) => s.round === r).sort((a, b) => a.position - b.position).map((s) => {
-                    const m = s.match_id ? matches.get(s.match_id) : undefined;
-                    const line = (tid: string | null | undefined, score: number | undefined) => {
-                      const team = tid ? teams.get(tid) : undefined;
-                      const won = !!tid && s.winner_id === tid;
-                      return (
-                        <span className={`flex items-center gap-2 px-3 py-2 ${won ? 'text-ink' : 'text-muted'}`}>
-                          <Logo team={team} size={20} />
-                          <span className={`min-w-0 flex-1 truncate text-sm ${won ? 'font-semibold' : ''}`}>{team?.name ?? 'TBD'}</span>
-                          {m && (m.status === 'completed' || m.status === 'live') && <span className="font-mono text-sm tabular-nums">{score ?? 0}</span>}
-                        </span>
-                      );
-                    };
-                    const box = (
-                      <span className={`block overflow-hidden rounded-lg border bg-panel ${m?.status === 'live' ? 'border-live/50' : 'border-line'}`}>
-                        {line(s.team1_id, m?.series_score_team1)}
-                        <span className="block border-t border-line" />
-                        {line(s.team2_id, m?.series_score_team2)}
-                      </span>
-                    );
-                    return m ? <Link key={s.id} href={`/matches/${m._id}`} className="block transition-opacity hover:opacity-90">{box}</Link> : <div key={s.id}>{box}</div>;
-                  })}
-                </div>
-              ))}
-            </div>
-          </div>
-        );
-      })}
-    </section>
-  );
-}
-
 export default async function TournamentPage({ params, searchParams }: Props) {
   const [{ id }, { tab: rawTab, sort }] = await Promise.all([params, searchParams]);
   const t = await getTournament(id);
   if (!t) notFound();
   const tab: Tab = (TABS.some(([k]) => k === rawTab) ? rawTab : 'matches') as Tab;
 
-  const [allMatches, teamList] = await Promise.all([getMatches(), getTeams()]);
+  const [allMatches, teamList, prizes] = await Promise.all([getMatches(), getTeams(), getPrizes(id)]);
   const matches = order(allMatches.filter((m) => m.tournament?._id === id && m.status !== 'cancelled'));
   const teams = new Map(teamList.map((x) => [x._id, x]));
-  const byId = new Map(matches.map((m) => [m._id, m]));
 
   let body: React.ReactNode = null;
   if (tab === 'matches') {
     body = matches.length ? <div className="space-y-2">{matches.map((m) => <MatchRow key={m._id} m={m} />)}</div> : <Empty title="No matches yet" />;
+  } else if (tab === 'teams') {
+    const players = await getPlayers();
+    const placed = placesOf(prizes);
+    const roster = new Map<string, { id: string; name: string; photo?: string | null }[]>();
+    for (const p of players) {
+      const tid = String(p.team_id ?? p.team?._id ?? '');
+      if (tid) roster.set(tid, [...(roster.get(tid) ?? []), { id: String(p._id), name: p.name, photo: p.headshot_url || p.avatar_url }]);
+    }
+    const cards = participants(t, allMatches).flatMap(({ team_id, group }) => {
+      const team = teams.get(team_id);
+      if (!team) return [];
+      const place = placed.get(team_id);
+      return [{ id: team_id, name: team.name, logo_url: team.logo_url, tag: place ? placeShort(place) : group ?? 'Qualified', placed: !!place, players: (roster.get(team_id) ?? []).sort((a, b) => a.name.localeCompare(b.name)) }];
+    });
+    // Prize places first, best first; then by group, then by name
+    cards.sort((a, b) => (placed.get(a.id)?.from ?? 1e9) - (placed.get(b.id)?.from ?? 1e9) || (a.tag ?? '').localeCompare(b.tag ?? '') || a.name.localeCompare(b.name));
+    body = cards.length ? <TeamsGrid teams={cards} /> : <Empty title="No teams yet" text="Teams show up here once they’re added to the tournament." />;
+  } else if (tab === 'prizes') {
+    body = prizes?.rows.length ? <PrizeTable prizes={prizes} teams={teams} /> : <Empty title="Prizes haven’t been announced yet" />;
   } else if (tab === 'groups') {
     const [tables, maps] = await Promise.all([getTables(id), getMaps({ tournament_id: id })]);
     const groups = t.group_stage?.groups?.filter((g) => g.teams?.length) ?? [];
@@ -117,18 +92,18 @@ export default async function TournamentPage({ params, searchParams }: Props) {
     const official = tables.filter((x) => x.standings?.length);
     body = official.length ? (
       // Standings entered in Realtime
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
         {official.map((x) => <Table key={x._id} title={x.stage || 'Standings'} teams={teams} rows={(x.standings ?? []).map((s) => ({ team_id: s.team_id, played: s.matches_played ?? 0, wins: s.wins ?? 0, losses: s.losses ?? 0, mapWins: s.map_wins ?? 0, mapLosses: s.map_losses ?? 0 }))} />)}
       </div>
     ) : groups.length || league.length ? (
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
         {groups.map((g) => <Table key={g.name} title={`Group ${g.name}`} teams={teams} rows={standings(g.teams, matches, maps)} />)}
         {league.length > 0 && <Table title="League" teams={teams} rows={standings(league, matches, maps)} />}
       </div>
     ) : <Empty title="No groups in this tournament" />;
   } else if (tab === 'bracket') {
     const brackets = await getBrackets(id);
-    body = brackets.length ? <div className="space-y-8">{brackets.map((b) => <BracketView key={b._id} bracket={b} teams={teams} matches={byId} />)}</div> : <Empty title="No bracket yet" />;
+    body = brackets.length ? <div className="space-y-10">{brackets.map((b) => <BracketView key={b._id} bracket={b} teams={teamList} matches={matches} />)}</div> : <Empty title="No bracket yet" />;
   } else {
     const [stats, players] = await Promise.all([getStats({ tournament_id: id }), getPlayers()]);
     const who = new Map(players.map((p) => [p._id, p]));
@@ -174,7 +149,7 @@ export default async function TournamentPage({ params, searchParams }: Props) {
           <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
             {t.game && <span>{t.game}</span>}
             {t.start_date && <span><LocalTime iso={`${t.start_date.slice(0, 10)}T12:00:00Z`} style="day" />{t.end_date && t.end_date !== t.start_date ? <> – <LocalTime iso={`${t.end_date.slice(0, 10)}T12:00:00Z`} style="day" /></> : null}</span>}
-            {t.prize_pool ? <span className="font-mono">${t.prize_pool.toLocaleString('en-US')}</span> : null}
+            {prizes?.rows.length ? <Link href={`/tournaments/${id}?tab=prizes`} className="font-mono hover:text-ink">{money(total(prizes.rows), prizes.currency)}</Link> : t.prize_pool ? <span className="font-mono">${t.prize_pool.toLocaleString('en-US')}</span> : null}
           </p>
           <nav className="no-scrollbar mt-6 flex gap-1 overflow-x-auto" aria-label="Sections">
             {TABS.map(([k, label]) => (

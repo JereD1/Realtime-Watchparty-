@@ -5,18 +5,19 @@ schedule, groups, brackets and match stats.
 
 - **Tournaments, matches and stats** come from the Realtime site's Watch Party API
   (`/api/watchparty/...`), managed in Realtime's admin under **Watch Party**.
-- **Streams** (Twitch and YouTube) are managed here, at `/admin`, and kept in this
-  site's own Upstash Redis database.
+- **Streams** (Twitch and YouTube) and each tournament's **prizes** are managed
+  here, at `/admin`, and kept in this site's own Upstash Redis database.
 
 ## Pages
 
 | Page | What it shows |
 | --- | --- |
-| `/` | The streams, what's live and up next, the tournaments |
-| `/schedule` | Every match by day; results; one tournament at a time |
-| `/tournaments/[id]` | Matches, groups, bracket and player stats |
+| `/` | The streams, the next three days of matches, results, the tournaments |
+| `/schedule` | Every upcoming match by day (with countdowns); results; one tournament at a time |
+| `/tournaments/[id]` | Matches, teams (with rosters), groups, bracket, player stats and prizes |
 | `/matches/[id]` | The score, each map, and every player's stats |
 | `/admin` | The streams: add, name, order, hide, remove (password) |
+| `/admin/prizes` | Each tournament's prizes, and the team in each place as it finishes |
 
 ## Putting it on Vercel
 
@@ -42,4 +43,6 @@ npm test
 
 `.env.local` (not committed) holds `ADMIN_PASSWORD` and `REALTIME_URL`. Point
 `REALTIME_URL` at `http://localhost:3000` to read from the Realtime dev server.
-Without the Upstash variables the streams are kept in `.data/streams.json`.
+Without the Upstash variables the streams and prizes are kept in `.data/`.
+With them (as when you copy Vercel's variables into `.env.local`), saving here
+changes the live site.

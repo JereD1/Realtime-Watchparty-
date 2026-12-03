@@ -109,7 +109,7 @@ export default function StreamGrid({ initial }: { initial: Stream[] }) {
 
   if (!streams.length) {
     return (
-      <div className="flex aspect-[21/9] min-h-[220px] flex-col items-center justify-center rounded-card border border-dashed border-line2 bg-panel/40 px-6 text-center">
+      <div className="flex min-h-[220px] w-full flex-col items-center sm:aspect-[21/9] justify-center rounded-card border border-dashed border-line2 bg-panel/40 px-6 text-center">
         <p className="text-lg font-semibold">No streams on right now</p>
         <p className="mt-1 text-sm text-muted">They show up here as soon as they go live. Check the schedule for what&apos;s next.</p>
       </div>

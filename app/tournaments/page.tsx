@@ -14,7 +14,7 @@ export default async function TournamentsPage() {
     <main className="mx-auto max-w-7xl px-4 pb-10 pt-8 sm:px-6 sm:pt-12">
       <h1 className="text-4xl font-semibold tracking-[-0.04em] sm:text-5xl">Tournaments</h1>
       {tournaments.length ? (
-        <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {tournaments.map((t) => (
             <li key={t._id}>
               <Link href={`/tournaments/${t._id}`} className="group block overflow-hidden rounded-card border border-line bg-panel transition-colors hover:border-line2">

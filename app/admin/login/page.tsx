@@ -1,11 +1,13 @@
 'use client';
-import { useState } from 'react';
-import { Loader2, Lock } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Eye, EyeOff, Loader2, Lock } from 'lucide-react';
 
 export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
+  const [show, setShow] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -19,6 +21,8 @@ export default function LoginPage() {
       setProblem('Couldn’t reach the site. Check your connection.');
     }
     setBusy(false);
+    // Ready for the next try: typing replaces what's there
+    requestAnimationFrame(() => { field.current?.focus(); field.current?.select(); });
   };
 
   return (
@@ -29,8 +33,15 @@ export default function LoginPage() {
         <p className="mt-1 text-sm text-muted">Enter the admin password.</p>
         <label className="mt-5 block">
           <span className="sr-only">Password</span>
-          <input type="password" autoComplete="current-password" autoFocus required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password"
-            className="h-11 w-full rounded-lg border border-line2 bg-page px-3 text-base text-ink placeholder:text-dim focus:border-accent focus:outline-none sm:text-sm" />
+          <span className="relative block">
+            <input ref={field} type={show ? 'text' : 'password'} autoComplete="current-password" autoFocus required value={password} onChange={(e) => { setPassword(e.target.value); setProblem(''); }} placeholder="Password"
+              aria-invalid={!!problem} spellCheck={false} autoCapitalize="off" autoCorrect="off"
+              className={`h-11 w-full rounded-lg border bg-page pl-3 pr-11 text-base text-ink placeholder:text-dim focus:outline-none sm:text-sm ${problem ? 'border-live/60 focus:border-live' : 'border-line2 focus:border-accent'}`} />
+            <button type="button" onClick={() => { setShow(!show); field.current?.focus(); }} aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show}
+              className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-dim hover:text-ink">
+              {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </span>
         </label>
         {problem && <p role="alert" className="mt-3 text-sm text-live">{problem}</p>}
         <button type="submit" disabled={busy || !password} className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-accent text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-50">

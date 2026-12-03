@@ -29,7 +29,7 @@ export type Stat = {
   _id: string; match_map_id: string; player_id: string; team_id: string;
   kills?: number; deaths?: number; assists?: number; score?: number; impact?: number; mvp?: boolean; damage_dealt?: number;
 };
-export type Slot = { id: string; bracket_type?: string; round: number; position: number; match_id?: string | null; team1_id?: string | null; team2_id?: string | null; winner_id?: string | null };
+export type Slot = { id: string; bracket_type?: string; round: number; position: number; match_id?: string | null; team1_id?: string | null; team2_id?: string | null; winner_id?: string | null; feeds_to?: string | null };
 export type Bracket = { _id: string; tournament_id: string; bracket_type?: string; rounds?: number; subtitle?: string; slots?: Slot[] };
 export type Standing = { team_id: string; team_name?: string; position?: number; matches_played?: number; wins?: number; losses?: number; draws?: number; map_wins?: number; map_losses?: number; points?: number };
 export type LeagueTable = { _id: string; tournament_id: string; stage?: string; standings?: Standing[] };
