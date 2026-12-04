@@ -4,6 +4,7 @@
 // Answers are kept for 30 seconds, so the site stays quick and Realtime isn't
 // asked on every visit.
 import "server-only";
+import { versionOf } from "./version";
 
 const BASE = (process.env.REALTIME_URL || "https://www.realtimeprod.com").replace(/\/$/, "");
 
@@ -34,10 +35,17 @@ export type Bracket = { _id: string; tournament_id: string; bracket_type?: strin
 export type Standing = { team_id: string; team_name?: string; position?: number; matches_played?: number; wins?: number; losses?: number; draws?: number; map_wins?: number; map_losses?: number; points?: number };
 export type LeagueTable = { _id: string; tournament_id: string; stage?: string; standings?: Standing[] };
 
-/** One Watch Party API answer, or null when Realtime couldn't be reached */
-async function get<T>(path: string): Promise<T | null> {
+/** Everything read from Realtime carries this tag, so it can all be renewed at once */
+export const REALTIME_TAG = "realtime";
+
+/**
+ * One Watch Party API answer, or null when Realtime couldn't be reached.
+ * `fresh` skips the 30-second copy (for checking whether anything changed).
+ */
+async function get<T>(path: string, fresh = false): Promise<T | null> {
   try {
-    const res = await fetch(`${BASE}/api/watchparty${path}${path.includes("?") ? "&" : "?"}cache=1`, { next: { revalidate: 30, tags: ["realtime"] } });
+    const url = `${BASE}/api/watchparty${path}${path.includes("?") ? "&" : "?"}cache=1`;
+    const res = await fetch(url, fresh ? { cache: "no-store" } : { next: { revalidate: 30, tags: [REALTIME_TAG] } });
     return res.ok ? ((await res.json()) as T) : null;
   } catch (error) {
     console.error(`Watch Party: could not read ${path} from Realtime`, error);
@@ -48,6 +56,16 @@ async function get<T>(path: string): Promise<T | null> {
 const id = (v: unknown) => (v && typeof v === "object" && "_id" in v ? String((v as { _id: unknown })._id) : String(v ?? ""));
 
 export const getTournaments = async () => ((await get<Tournament[]>("/tournament")) ?? []).filter((t) => t.status !== "cancelled");
+
+/**
+ * What the site shows about matches and tournaments, boiled down to one short
+ * string: it changes when a score, status, time, team or winner does.
+ */
+export async function realtimeVersion(fresh: boolean): Promise<string | null> {
+  const [matches, tournaments] = await Promise.all([get<Match[]>("/matches", fresh), get<Tournament[]>("/tournament", fresh)]);
+  if (!matches || !tournaments) return null;
+  return versionOf(matches, tournaments);
+}
 export const getTournament = (tid: string) => (/^[0-9a-f]{24}$/.test(tid) ? get<Tournament>(`/tournament/${tid}`) : Promise.resolve(null));
 export const getMatches = async () => ((await get<Match[]>("/matches")) ?? []).map((m) => ({ ...m, _id: id(m._id) }));
 export const getTeams = async () => (await get<Team[]>("/teams")) ?? [];

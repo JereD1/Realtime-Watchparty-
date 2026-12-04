@@ -7,6 +7,23 @@ schedule, groups, brackets and match stats.
   (`/api/watchparty/...`), managed in Realtime's admin under **Watch Party**.
 - **Streams** (Twitch and YouTube) and each tournament's **prizes** are managed
   here, at `/admin`, and kept in this site's own Upstash Redis database.
+- **Sound** has its own bar under the grid (mute, volume, "only this one", mute all).
+  It talks to the players with postMessage (`lib/player-audio.ts`); volumes are
+  remembered in the browser, and every player still starts muted.
+- **Full screen** fills the screen with the streams; on a phone, turning it sideways
+  does the same, and turning it back returns to the page.
+- **Live updates**: open pages ask `/api/updates` every 20 seconds for a short version
+  of the matches and tournaments, and refresh their data in place when it changes
+  (players keep playing). That endpoint renews the 30-second copy of Realtime's data
+  when it's out of date, and Vercel keeps its answer for 10 seconds, so Realtime is
+  asked about once every 10 seconds however many people are watching.
+- **YouTube live streams stay live**: with several streams at once a player can stall
+  and fall behind. When one is more than 8 seconds behind for a few seconds while
+  playing, the site jumps it back to live (at most once every 15 seconds). If the
+  viewer went back in the stream on purpose, it's left there until they return to live.
+- When a player mutes itself (an ad ending, a reconnect, an iPhone), the site turns
+  the sound back on where browsers allow it; on iPhones it asks the viewer to tap the
+  speaker inside the video, since iOS only allows that.
 
 ## Pages
 

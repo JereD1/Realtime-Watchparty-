@@ -66,14 +66,17 @@ export function parseStream(input: string): Parsed {
   return { ok: false, message: "Only Twitch and YouTube links work here." };
 }
 
-/** The player to show. `host` is this site's own address, which Twitch needs. */
-export function playerUrl(source: Source, host: string): string {
+/**
+ * The player to show. `host` is this site's own address, which Twitch needs.
+ * With `origin` (this page's own), YouTube takes sound commands from the page.
+ */
+export function playerUrl(source: Source, host: string, origin?: string): string {
   if (source.platform === "twitch") {
     const what = "channel" in source ? `channel=${encodeURIComponent(source.channel)}` : `video=v${encodeURIComponent(source.video)}`;
     // Starts muted: browsers only start a video by themselves without sound
     return `https://player.twitch.tv/?${what}&parent=${encodeURIComponent(host)}&muted=true&autoplay=true`;
   }
-  const common = "autoplay=1&mute=1&playsinline=1&rel=0";
+  const common = `autoplay=1&mute=1&playsinline=1&rel=0${origin ? `&enablejsapi=1&origin=${encodeURIComponent(origin)}` : ""}`;
   return "video" in source
     ? `https://www.youtube.com/embed/${encodeURIComponent(source.video)}?${common}`
     : `https://www.youtube.com/embed/live_stream?channel=${encodeURIComponent(source.channel)}&${common}`;
@@ -97,3 +100,21 @@ export const defaultTitle = (source: Source) =>
 
 /** How many columns a grid of n streams uses */
 export const columnsFor = (n: number) => (n <= 1 ? 1 : n <= 4 ? 2 : n <= 9 ? 3 : 4);
+
+/**
+ * The biggest 16:9 tiles that fit n streams into a w x h space: how many
+ * columns, and how wide each tile is. `bar` is the height of anything under
+ * each video. Used when the streams fill the screen.
+ */
+export function fitTiles(n: number, w: number, h: number, gap = 8, bar = 0): { cols: number; width: number } {
+  let best = { cols: 1, width: 0 };
+  if (n < 1 || w <= 0 || h <= 0) return best;
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols);
+    const byWidth = (w - gap * (cols - 1)) / cols;
+    const byHeight = ((h - gap * (rows - 1)) / rows - bar) * (16 / 9);
+    const width = Math.floor(Math.min(byWidth, byHeight));
+    if (width > best.width) best = { cols, width };
+  }
+  return best;
+}

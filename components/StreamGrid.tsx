@@ -1,15 +1,37 @@
 'use client';
 // Every stream at once, like MultiTwitch: a grid that sizes itself to how many
-// are on, any one of them full screen, one made big ("focus"), a stream's chat
-// beside the grid, and viewers can switch streams off for themselves.
+// are on, one made big ("main"), a stream's chat beside the grid, viewers can
+// switch streams off for themselves, and the streams can fill the whole screen
+// (on its own when a phone is turned sideways).
+//
+// Sound has its own bar, apart from the grid's buttons: mute, volume, "only
+// this one" and mute all. It talks to the players through postMessage
+// (lib/player-audio.ts) and follows what they report, so muting inside a
+// player shows up in the bar too.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ExternalLink, Expand, LayoutGrid, Maximize2, MessageSquare, Minimize2, PictureInPicture2, X } from 'lucide-react';
-import { chatUrl, columnsFor, playerUrl, watchUrl, type Stream } from '@/lib/stream-url';
+import { ExternalLink, Expand, Headphones, LayoutGrid, Maximize2, MessageSquare, Minimize2, PictureInPicture2, Volume2, VolumeX, X } from 'lucide-react';
+import { chatUrl, columnsFor, fitTiles, playerUrl, watchUrl, type Stream } from '@/lib/stream-url';
+import { afterMute, audioCommands, PLAYER_ORIGIN, readAudio, shouldJumpToLive, youtubeListening, youtubeToLive, type Audio, type LiveTrack } from '@/lib/player-audio';
 
 const REFRESH_MS = 60_000;
 // Phones: one column. Bigger screens: as many as the number of streams needs.
 const COLS: Record<number, string> = { 1: 'grid-cols-1', 2: 'grid-cols-1 sm:grid-cols-2', 3: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3', 4: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4' };
 const OFF_KEY = 'watchparty:off';
+const VOLUME_KEY = 'watchparty:volume';
+// The players start muted: browsers only start a video by themselves without sound
+const START: Audio = { muted: true, volume: 1 };
+// After we change a player's sound, its reports from before the change are ignored this long
+const QUIET_MS = 1200;
+const GAP = 8;
+// The bar under each stream when they fill the screen (h-9 and its border)
+const BAR = 38;
+// A phone on its side: the streams fill the screen
+const PHONE_SIDEWAYS = '(orientation: landscape) and (pointer: coarse) and (max-height: 560px)';
+
+type Mode = false | 'button' | 'sideways';
+
+// iPhones and iPads only let a video's sound be turned on by a tap inside the player itself
+const isApple = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 const Badge = ({ s }: { s: Stream }) => (
   <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${s.source.platform === 'twitch' ? 'bg-[#9146ff] text-white' : 'bg-[#ff0033] text-white'}`}>
@@ -17,41 +39,49 @@ const Badge = ({ s }: { s: Stream }) => (
   </span>
 );
 
-const fullscreen = (el: Element | null) => {
-  if (!el) return;
-  if (document.fullscreenElement) void document.exitFullscreen();
-  else void el.requestFullscreen?.().catch(() => {});
+const dot = (s: Stream) => (s.source.platform === 'twitch' ? 'bg-[#9146ff]' : 'bg-[#ff0033]');
+
+
+type TileProps = {
+  s: Stream; host: string; origin: string; big: boolean; chatting: boolean; filling: boolean; sound: boolean; className?: string;
+  onFocus: () => void; onChat: (() => void) | null; onExpand: () => void; frame: (el: HTMLIFrameElement | null) => void; onLoad: () => void;
 };
 
-const btn = 'flex h-8 w-8 items-center justify-center rounded-md bg-black/60 text-white/90 backdrop-blur transition-colors hover:bg-black hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent';
-
-function Tile({ s, host, big, chatting, onFocus, onChat }: { s: Stream; host: string; big: boolean; chatting: boolean; onFocus: () => void; onChat: (() => void) | null }) {
-  const ref = useRef<HTMLDivElement>(null);
+function Tile({ s, host, origin, big, chatting, filling, sound, className = '', onFocus, onChat, onExpand, frame, onLoad }: TileProps) {
+  // The stream's buttons sit on a bar under the video, never on it, so they can't
+  // cover the player's own controls (on phones its mute button is at the top)
+  const cap = `flex h-8 w-8 items-center justify-center rounded-md transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${filling ? 'text-white/70 hover:bg-white/10 hover:text-white' : 'text-muted hover:bg-panel2 hover:text-ink'}`;
   return (
-    <div ref={ref} className={`stream-tile group relative aspect-video w-full overflow-hidden rounded-card border bg-black ${chatting ? 'border-accent' : 'border-line'}`}>
-      <iframe
-        src={playerUrl(s.source, host)} title={s.title} className="absolute inset-0 h-full w-full"
-        allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowFullScreen
-      />
-      {/* Shown on hover, and always on touch screens where there's no hover */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 bg-gradient-to-b from-black/70 to-transparent p-2 opacity-100 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100">
-        <span className="flex min-w-0 items-center gap-2 pt-1">
-          <Badge s={s} />
-          <span className="truncate text-sm font-semibold text-white drop-shadow">{s.title}</span>
-        </span>
-        <span className="pointer-events-auto flex shrink-0 gap-1">
-          <button type="button" className={btn} onClick={onFocus} aria-label={big ? `Back to the grid` : `Make ${s.title} big`} title={big ? 'Back to the grid' : 'Make big'}>
+    <div className={`stream-tile flex w-full flex-col overflow-hidden border ${filling ? 'rounded-md bg-[#0d0d12]' : 'rounded-card bg-panel'} ${chatting ? 'border-accent' : filling ? 'border-white/10' : 'border-line'} ${className}`}>
+      <div className="relative aspect-video w-full bg-black">
+        {/* Twitch needs this site's address, so the player waits until the browser knows it */}
+        {host && (
+          <iframe
+            ref={frame} onLoad={onLoad}
+            src={playerUrl(s.source, host, origin)} title={s.title} className="absolute inset-0 h-full w-full"
+            allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowFullScreen
+          />
+        )}
+      </div>
+      <div className={`flex shrink-0 items-center gap-2 pl-2.5 pr-1 ${filling ? 'h-9 text-white' : 'h-10'}`}>
+        <Badge s={s} />
+        <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{s.title}</span>
+        {sound && <Volume2 className="h-3.5 w-3.5 shrink-0 text-accent" aria-label="Sound on" />}
+        <span className="flex shrink-0 gap-0.5">
+          <button type="button" className={cap} onClick={onFocus} aria-label={big ? 'Back to the grid' : `Make ${s.title} the main stream`} title={big ? 'Back to the grid' : 'Make main'}>
             {big ? <LayoutGrid className="h-4 w-4" /> : <PictureInPicture2 className="h-4 w-4" />}
           </button>
           {onChat && (
-            <button type="button" className={`${btn} ${chatting ? '!bg-accent' : ''}`} onClick={onChat} aria-pressed={chatting} aria-label={`${chatting ? 'Hide' : 'Show'} the chat for ${s.title}`} title="Chat">
+            <button type="button" className={`${cap} ${chatting ? '!bg-accent !text-white' : ''}`} onClick={onChat} aria-pressed={chatting} aria-label={`${chatting ? 'Hide' : 'Show'} the chat for ${s.title}`} title="Chat">
               <MessageSquare className="h-4 w-4" />
             </button>
           )}
-          <button type="button" className={btn} onClick={() => fullscreen(ref.current)} aria-label={`${s.title} full screen`} title="Full screen">
-            <Maximize2 className="h-4 w-4" />
-          </button>
-          <a className={btn} href={watchUrl(s.source)} target="_blank" rel="noopener noreferrer" aria-label={`Open ${s.title} on ${s.source.platform === 'twitch' ? 'Twitch' : 'YouTube'}`} title="Open">
+          {!filling && (
+            <button type="button" className={cap} onClick={onExpand} aria-label={`${s.title} full screen`} title="Full screen">
+              <Maximize2 className="h-4 w-4" />
+            </button>
+          )}
+          <a className={cap} href={watchUrl(s.source)} target="_blank" rel="noopener noreferrer" aria-label={`Open ${s.title} on ${s.source.platform === 'twitch' ? 'Twitch' : 'YouTube'}`} title="Open">
             <ExternalLink className="h-4 w-4" />
           </a>
         </span>
@@ -60,22 +90,143 @@ function Tile({ s, host, big, chatting, onFocus, onChat }: { s: Stream; host: st
   );
 }
 
+type SoundProps = {
+  streams: Stream[]; audio: Record<string, Audio>; floating: boolean; blocked: string[];
+  onChange: (id: string, change: Partial<Audio>) => void; onOnly: (id: string) => void; onMuteAll: () => void; onDismiss: () => void; onClose?: () => void;
+};
+
+// Said when a player turned its own sound off and the page can't turn it back on
+function MutedNote({ streams, blocked, onDismiss, className }: { streams: Stream[]; blocked: string[]; onDismiss: () => void; className: string }) {
+  const names = streams.filter((s) => blocked.includes(s.id)).map((s) => s.title);
+  if (!names.length) return null;
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  return (
+    <div role="status" className={`flex items-start gap-2 rounded-lg border border-amber-400/40 bg-[#2a2210] px-3 py-2 text-[13px] text-amber-100 ${className}`}>
+      <VolumeX className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+      <p className="min-w-0 flex-1">The player turned the sound off for {list}. Tap the speaker inside the video to turn it back on.</p>
+      <button type="button" onClick={onDismiss} aria-label="Dismiss" className="-mr-1 rounded p-0.5 text-amber-200/70 hover:text-amber-100"><X className="h-4 w-4" /></button>
+    </div>
+  );
+}
+
+// The sound controls, in their own place: a bar under the grid, or a panel over
+// the streams when they fill the screen
+function Sound({ streams, audio, floating, blocked, onChange, onOnly, onMuteAll, onDismiss, onClose }: SoundProps) {
+  const many = streams.length > 1;
+  const anyOn = streams.some((s) => !(audio[s.id] ?? START).muted);
+  const item = (s: Stream) => {
+    const a = audio[s.id] ?? START;
+    const on = !a.muted && a.volume > 0;
+    return (
+      <div key={s.id} className={`flex shrink-0 items-center gap-1.5 rounded-lg border py-1 pl-1 pr-1.5 ${blocked.includes(s.id) ? 'border-amber-400/60' : on ? 'border-accent/50 bg-accent/10' : floating ? 'border-white/10' : 'border-line bg-page/60'} ${floating ? 'w-full' : ''}`}>
+        <button type="button" onClick={() => onChange(s.id, on ? { muted: true } : { muted: false, ...(a.volume > 0 ? {} : { volume: 0.5 }) })} aria-pressed={on}
+          aria-label={`${on ? 'Mute' : 'Turn on the sound for'} ${s.title}`} title={on ? 'Mute' : 'Sound on'}
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors ${on ? 'bg-accent text-white' : 'text-muted hover:bg-panel2 hover:text-ink'}`}>
+          {on ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+        </button>
+        <span className={`flex min-w-0 items-center gap-1.5 text-[13px] font-medium ${floating ? 'flex-1' : 'max-w-[10rem]'}`}>
+          <span className={`h-2 w-2 shrink-0 rounded-full ${dot(s)}`} />
+          <span className="truncate">{s.title}</span>
+        </span>
+        <input type="range" min={0} max={100} step={1} value={Math.round((a.muted ? 0 : a.volume) * 100)}
+          onChange={(e) => onChange(s.id, { volume: Number(e.target.value) / 100, muted: Number(e.target.value) === 0 })}
+          aria-label={`Volume for ${s.title}`} className={`h-1 cursor-pointer accent-accent ${floating ? 'w-24' : 'hidden w-20 sm:block lg:w-24'}`} />
+        {many && (
+          <button type="button" onClick={() => onOnly(s.id)} aria-label={`Only hear ${s.title}`} title="Only this one"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-dim transition-colors hover:bg-panel2 hover:text-ink">
+            <Headphones className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </div>
+    );
+  };
+
+  if (floating) {
+    return (
+      <div role="dialog" aria-label="Sound" className="absolute left-2 top-14 z-20 max-h-[calc(100%-4rem)] w-[min(360px,calc(100%-1rem))] overflow-y-auto rounded-xl border border-white/10 bg-black/85 p-2 text-white backdrop-blur landscape:left-14 landscape:top-2 landscape:max-h-[calc(100%-1rem)]">
+        <div className="mb-2 flex items-center gap-2 px-1">
+          <p className="flex-1 text-[13px] font-semibold">Sound</p>
+          {many && anyOn && <button type="button" onClick={onMuteAll} className="rounded-md px-2 py-1 text-[12px] font-medium text-white/70 hover:bg-white/10 hover:text-white">Mute all</button>}
+          {onClose && <button type="button" onClick={onClose} aria-label="Close sound" className="rounded-md p-1.5 text-white/70 hover:bg-white/10 hover:text-white"><X className="h-4 w-4" /></button>}
+        </div>
+        <MutedNote streams={streams} blocked={blocked} onDismiss={onDismiss} className="mb-2" />
+        <div className="space-y-1.5">{streams.map(item)}</div>
+      </div>
+    );
+  }
+
+  return (
+    <div role="group" aria-label="Sound" className="sticky bottom-2 z-20 rounded-card border border-line bg-panel/90 p-1.5 shadow-lg shadow-black/30 backdrop-blur">
+      <MutedNote streams={streams} blocked={blocked} onDismiss={onDismiss} className="mb-1.5" />
+      <div className="flex items-center gap-2">
+        <span className="hidden shrink-0 items-center gap-1.5 pl-1.5 pr-1 text-[12px] font-semibold uppercase tracking-wide text-dim sm:flex">
+          <Volume2 className="h-4 w-4" /> Sound
+        </span>
+        <div className="no-scrollbar flex min-w-0 flex-1 gap-1.5 overflow-x-auto">{streams.map(item)}</div>
+        {many && (
+          <button type="button" onClick={onMuteAll} disabled={!anyOn}
+            className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-muted transition-colors hover:bg-panel2 hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent">
+            <VolumeX className="h-4 w-4" /> <span className="hidden sm:inline">Mute all</span>
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function StreamGrid({ initial }: { initial: Stream[] }) {
   const [streams, setStreams] = useState(initial);
-  // Twitch needs this site's own address, which is only known in the browser
   const [host, setHost] = useState('');
+  const [origin, setOrigin] = useState('');
   const [off, setOff] = useState<string[]>([]);
   const [focus, setFocus] = useState<string | null>(null);
   const [chat, setChat] = useState<string | null>(null);
-  const [isFull, setIsFull] = useState(false);
-  const grid = useRef<HTMLDivElement>(null);
+  const [mode, setMode] = useState<Mode>(false);
+  const [soundOpen, setSoundOpen] = useState(false);
+  const [audio, setAudio] = useState<Record<string, Audio>>({});
+  const [fit, setFit] = useState({ cols: 1, width: 0 });
+  const [touch, setTouch] = useState(false);
+
+  const section = useRef<HTMLElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const area = useRef<HTMLDivElement>(null);
+  const frames = useRef(new Map<string, HTMLIFrameElement>());
+  const streamsNow = useRef(streams);
+  streamsNow.current = streams;
+  // What the viewer chose this visit, put back when a player reloads
+  const wanted = useRef(new Map<string, Partial<Audio>>());
+  const saved = useRef<Record<string, number>>({});
+  const heard = useRef(new Set<string>());
+  const quiet = useRef(new Map<string, number>());
+  const knock = useRef(new Map<string, ReturnType<typeof setInterval>>());
+  const realFull = useRef(false);
+  // To tell a player muting itself (an ad ending, a reconnect, the phone) from the viewer muting it
+  const playing = useRef(new Map<string, string>());
+  const moved = useRef(new Map<string, number>());
+  const askedAt = useRef(new Map<string, number>());
+  const retried = useRef(new Map<string, number>());
+  const backAt = useRef(0);
+  // YouTube live streams kept at the live edge
+  const isLive = useRef(new Map<string, boolean>());
+  const liveTrack = useRef(new Map<string, LiveTrack>());
+  const [blocked, setBlocked] = useState<string[]>([]);
+
+  const shown = useMemo(() => streams.filter((s) => !off.includes(s.id)), [streams, off]);
+  const shownCount = useRef(0);
+  shownCount.current = shown.length;
 
   useEffect(() => {
     setHost(window.location.hostname);
+    setOrigin(window.location.origin);
+    setTouch(window.matchMedia('(pointer: coarse)').matches);
     try { setOff(JSON.parse(localStorage.getItem(OFF_KEY) ?? '[]')); } catch { /* none */ }
-    const onFull = () => setIsFull(document.fullscreenElement === grid.current);
-    document.addEventListener('fullscreenchange', onFull);
-    return () => document.removeEventListener('fullscreenchange', onFull);
+    try {
+      const v = JSON.parse(localStorage.getItem(VOLUME_KEY) ?? '{}');
+      if (v && typeof v === 'object') saved.current = v;
+      setAudio(Object.fromEntries(Object.entries(saved.current).map(([id, volume]) => [id, { ...START, volume }])));
+    } catch { /* none */ }
+    const knocks = knock.current;
+    return () => knocks.forEach(clearInterval);
   }, []);
 
   // New streams from the admin, without a reload. Ones already playing keep playing.
@@ -100,30 +251,252 @@ export default function StreamGrid({ initial }: { initial: Stream[] }) {
     });
   }, []);
 
-  const shown = useMemo(() => streams.filter((s) => !off.includes(s.id)), [streams, off]);
+  // ---- Sound ----
+
+  const send = useCallback((id: string, change: Partial<Audio>) => {
+    const win = frames.current.get(id)?.contentWindow;
+    const s = streamsNow.current.find((x) => x.id === id);
+    if (!win || !s) return;
+    for (const m of audioCommands(s.source.platform, change)) win.postMessage(m, PLAYER_ORIGIN[s.source.platform]);
+    quiet.current.set(id, Date.now() + QUIET_MS);
+    if (change.muted === false) askedAt.current.set(id, Date.now());
+  }, []);
+
+  const change = useCallback((id: string, c: Partial<Audio>) => {
+    const next = { ...c };
+    setBlocked((b) => (b.includes(id) ? b.filter((x) => x !== id) : b));
+    wanted.current.set(id, { ...wanted.current.get(id), ...next });
+    setAudio((a) => ({ ...a, [id]: { ...START, ...a[id], ...next } }));
+    send(id, next);
+    if (next.volume !== undefined && next.volume > 0) {
+      saved.current = { ...saved.current, [id]: next.volume };
+      try { localStorage.setItem(VOLUME_KEY, JSON.stringify(saved.current)); } catch { /* private window */ }
+    }
+  }, [send]);
+
+  const only = useCallback((id: string) => {
+    for (const s of streamsNow.current) change(s.id, { muted: s.id !== id });
+  }, [change]);
+  const muteAll = useCallback(() => { for (const s of streamsNow.current) change(s.id, { muted: true }); }, [change]);
+
+  // What the players say about their own sound
+  useEffect(() => {
+    const onMessage = (e: MessageEvent) => {
+      for (const [id, el] of frames.current) {
+        if (el.contentWindow !== e.source) continue;
+        const s = streamsNow.current.find((x) => x.id === id);
+        if (!s || e.origin !== PLAYER_ORIGIN[s.source.platform]) return;
+        const got = readAudio(s.source.platform, e.data);
+        if (!got) return;
+        const now = Date.now();
+        const sound: Partial<Audio> = {};
+        if (got.muted !== undefined) sound.muted = got.muted;
+        if (got.volume !== undefined) sound.volume = got.volume;
+        // Playing, buffering, an ad, offline...: when that changes, the player may mute by itself
+        if (got.playback !== undefined && playing.current.get(id) !== got.playback) {
+          if (playing.current.has(id)) moved.current.set(id, now);
+          playing.current.set(id, got.playback);
+        }
+        // Several streams at once can stall and fall behind live: bring them back
+        if (got.isLive !== undefined) isLive.current.set(id, got.isLive);
+        if (got.live && isLive.current.get(id)) {
+          const t = liveTrack.current.get(id) ?? {};
+          liveTrack.current.set(id, t);
+          if (shouldJumpToLive(t, got.live, playing.current.get(id) === '1', now)) el.contentWindow?.postMessage(youtubeToLive(got.live.edge), PLAYER_ORIGIN.youtube);
+        }
+        if (!heard.current.has(id)) {
+          // A player that just (re)loaded: put back what the viewer chose
+          heard.current.add(id);
+          clearInterval(knock.current.get(id));
+          const want = { ...(saved.current[id] !== undefined ? { volume: saved.current[id] } : {}), ...wanted.current.get(id) };
+          setAudio((a) => ({ ...a, [id]: { ...START, ...a[id], ...sound, ...want } }));
+          if (Object.keys(want).length) send(id, want);
+          return;
+        }
+        if (sound.muted === undefined && sound.volume === undefined) return;
+        if ((quiet.current.get(id) ?? 0) > now) return;
+
+        const want = wanted.current.get(id);
+        if (sound.muted === true && want?.muted === false) {
+          // We asked for sound and the player said no (iPhones), or it muted by itself, or the viewer did
+          const who = afterMute({ now, askedAt: askedAt.current.get(id), changedAt: moved.current.get(id), backAt: backAt.current, retriedAt: retried.current.get(id), apple: isApple() });
+          if (who === 'retry') {
+            retried.current.set(id, now);
+            send(id, { muted: false });
+            return;
+          }
+          if (who === 'blocked') setBlocked((b) => (b.includes(id) ? b : [...b, id]));
+          else wanted.current.set(id, { ...want, muted: true });
+        }
+        if (sound.muted === false) {
+          // Sound on, whether from the bar or the player's own button: that's what the viewer wants
+          if (want?.muted !== false) wanted.current.set(id, { ...want, muted: false });
+          setBlocked((b) => (b.includes(id) ? b.filter((x) => x !== id) : b));
+        }
+        setAudio((a) => {
+          const cur = { ...START, ...a[id] };
+          const next = { ...cur, ...sound };
+          return next.muted === cur.muted && Math.abs(next.volume - cur.volume) < 0.01 && a[id] ? a : { ...a, [id]: next };
+        });
+        return;
+      }
+    };
+    // Phones often mute players while the page is in the background
+    const onShow = () => { if (document.visibilityState === 'visible') backAt.current = Date.now(); };
+    window.addEventListener('message', onMessage);
+    document.addEventListener('visibilitychange', onShow);
+    return () => { window.removeEventListener('message', onMessage); document.removeEventListener('visibilitychange', onShow); };
+  }, [send]);
+
+  const loaded = useCallback((s: Stream) => {
+    heard.current.delete(s.id);
+    clearInterval(knock.current.get(s.id));
+    if (s.source.platform !== 'youtube') return;
+    // YouTube only reports after the page says it's listening, so keep saying it until it does
+    let tries = 0;
+    const say = () => {
+      const win = frames.current.get(s.id)?.contentWindow;
+      if (heard.current.has(s.id) || !win || ++tries > 20) { clearInterval(knock.current.get(s.id)); return; }
+      win.postMessage(youtubeListening(s.id), PLAYER_ORIGIN.youtube);
+    };
+    say();
+    knock.current.set(s.id, setInterval(say, 750));
+  }, []);
+
+  // ---- Filling the screen ----
+
+  const enter = useCallback((id: string | null = null) => {
+    if (id) setFocus(id);
+    setMode('button');
+    // Real full screen where the browser allows it (not iPhones, which still get the page-sized view)
+    const el = stage.current as (HTMLDivElement & { webkitRequestFullscreen?: () => Promise<void> | void }) | null;
+    const ask = el?.requestFullscreen ?? el?.webkitRequestFullscreen;
+    try {
+      const p = ask?.call(el);
+      Promise.resolve(p).then(() => {
+        realFull.current = !!document.fullscreenElement;
+        // Phones turn sideways by themselves (Android; iPhones need the viewer to turn them)
+        const o = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
+        if (realFull.current && window.matchMedia('(pointer: coarse)').matches) o?.lock?.('landscape').catch(() => {});
+      }).catch(() => {});
+    } catch { /* stays page-sized */ }
+  }, []);
+
+  const leave = useCallback(() => {
+    setMode(false);
+    setSoundOpen(false);
+    realFull.current = false;
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    try { screen.orientation?.unlock?.(); } catch { /* not supported */ }
+  }, []);
+
+  useEffect(() => {
+    const onFull = () => {
+      if (!document.fullscreenElement && realFull.current) { realFull.current = false; setMode(false); setSoundOpen(false); }
+    };
+    document.addEventListener('fullscreenchange', onFull);
+    return () => document.removeEventListener('fullscreenchange', onFull);
+  }, []);
+
+  // Turning a phone sideways while the streams are on screen fills the screen with them;
+  // turning it back puts the page back
+  useEffect(() => {
+    const mq = window.matchMedia(PHONE_SIDEWAYS);
+    let was = false;
+    const onTurn = () => {
+      // Rotating sends several of these; act only when sideways actually changes
+      if (mq.matches === was) return;
+      was = mq.matches;
+      if (mq.matches) {
+        const r = section.current?.getBoundingClientRect();
+        if (r && r.bottom > 0 && r.top < window.innerHeight && shownCount.current > 0) setMode((m) => m || 'sideways');
+      } else {
+        setMode((m) => (m === 'sideways' ? false : m));
+        setSoundOpen(false);
+      }
+    };
+    onTurn();
+    // Older iPhones only have addListener; rotate and resize are there as a fallback
+    if (mq.addEventListener) mq.addEventListener('change', onTurn); else mq.addListener(onTurn);
+    window.addEventListener('orientationchange', onTurn);
+    window.addEventListener('resize', onTurn);
+    return () => {
+      if (mq.removeEventListener) mq.removeEventListener('change', onTurn); else mq.removeListener(onTurn);
+      window.removeEventListener('orientationchange', onTurn);
+      window.removeEventListener('resize', onTurn);
+    };
+  }, []);
+
+  // While filling the screen: no page scrolling behind it, Escape goes back
+  useEffect(() => {
+    if (!mode) return;
+    const root = document.documentElement;
+    const was = root.style.overflow;
+    root.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.fullscreenElement) leave(); };
+    window.addEventListener('keydown', onKey);
+    return () => { root.style.overflow = was; window.removeEventListener('keydown', onKey); };
+  }, [mode, leave]);
+
   const big = shown.find((s) => s.id === focus) ?? null;
   const rest = big ? shown.filter((s) => s.id !== big.id) : shown;
   const chatting = shown.find((s) => s.id === chat) ?? null;
   const chatSrc = chatting && host ? chatUrl(chatting.source, host) : null;
-  const cols = columnsFor(rest.length);
+  const filling = !!mode;
+  // Filling the screen with a main stream: that one alone (the others keep playing, out of sight)
+  const visible = filling && big ? 1 : shown.length;
+
+  // The biggest tiles that fit the screen
+  useEffect(() => {
+    const el = area.current;
+    if (!filling || !el) return;
+    const measure = () => setFit(fitTiles(visible, el.clientWidth, el.clientHeight, GAP, BAR));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [filling, visible, chatSrc]);
 
   if (!streams.length) {
     return (
-      <div className="flex min-h-[220px] w-full flex-col items-center sm:aspect-[21/9] justify-center rounded-card border border-dashed border-line2 bg-panel/40 px-6 text-center">
+      <div className="flex min-h-[220px] w-full flex-col items-center justify-center rounded-card border border-dashed border-line2 bg-panel/40 px-6 text-center sm:aspect-[21/9]">
         <p className="text-lg font-semibold">No streams on right now</p>
         <p className="mt-1 text-sm text-muted">They show up here as soon as they go live. Check the schedule for what&apos;s next.</p>
       </div>
     );
   }
 
-  const tile = (s: Stream, isBig = false) => (
-    <Tile key={s.id} s={s} host={host} big={isBig} chatting={chat === s.id}
-      onFocus={() => setFocus(isBig ? null : s.id)}
-      onChat={chatUrl(s.source, 'x') ? () => setChat(chat === s.id ? null : s.id) : null} />
-  );
+  // One flat list in every layout, so a player never reloads when the layout changes
+  const tiles = shown.map((s) => {
+    const isBig = big?.id === s.id;
+    const a = audio[s.id] ?? START;
+    let cls = '';
+    if (filling) cls = big && !isBig ? 'hidden' : '';
+    else if (big) cls = isBig ? 'order-first col-span-2 sm:col-span-3 xl:col-span-1 xl:[grid-row:span_var(--rows)]' : 'self-start';
+    return (
+      <Tile key={s.id} s={s} host={host} origin={origin} big={isBig} chatting={chat === s.id} filling={filling} sound={!a.muted && a.volume > 0} className={cls}
+        onFocus={() => setFocus(isBig ? null : s.id)}
+        onChat={chatUrl(s.source, 'x') ? () => setChat(chat === s.id ? null : s.id) : null}
+        onExpand={() => enter(s.id)}
+        frame={(el) => { if (el) frames.current.set(s.id, el); else frames.current.delete(s.id); }}
+        onLoad={() => loaded(s)} />
+    );
+  });
+
+  const gridClass = filling
+    ? 'grid h-full content-center justify-center gap-2'
+    : big
+      ? 'grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-[minmax(0,1fr)_260px]'
+      : `grid gap-2 ${COLS[columnsFor(rest.length)]}`;
+  const gridStyle = (filling
+    ? { gridTemplateColumns: `repeat(${fit.cols}, ${fit.width}px)` }
+    : big ? { '--rows': Math.max(1, rest.length) } : undefined) as React.CSSProperties | undefined;
+
+  const railBtn = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent';
+  const soundProps = { streams: shown, audio, blocked, onChange: change, onOnly: only, onMuteAll: muteAll, onDismiss: () => setBlocked([]) };
 
   return (
-    <section aria-label="Streams" className="space-y-3">
+    <section ref={section} aria-label="Streams" className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         {streams.length > 1 && (
           <div className="no-scrollbar flex min-w-0 flex-1 gap-1.5 overflow-x-auto" role="group" aria-label="Streams to show">
@@ -132,7 +505,7 @@ export default function StreamGrid({ initial }: { initial: Stream[] }) {
               return (
                 <button key={s.id} type="button" onClick={() => toggle(s.id)} aria-pressed={on}
                   className={`flex shrink-0 items-center gap-2 rounded-full border py-1.5 pl-2 pr-3 text-[13px] font-medium transition-colors ${on ? 'border-accent/50 bg-accent/15 text-ink' : 'border-line text-dim hover:text-muted'}`}>
-                  <span className={`h-2 w-2 rounded-full ${on ? (s.source.platform === 'twitch' ? 'bg-[#9146ff]' : 'bg-[#ff0033]') : 'bg-line2'}`} />
+                  <span className={`h-2 w-2 rounded-full ${on ? dot(s) : 'bg-line2'}`} />
                   {s.title}
                 </button>
               );
@@ -141,43 +514,52 @@ export default function StreamGrid({ initial }: { initial: Stream[] }) {
         )}
         <div className="ml-auto flex gap-1.5">
           {big && <button type="button" onClick={() => setFocus(null)} className="flex h-9 items-center gap-1.5 rounded-lg border border-line px-3 text-[13px] font-medium text-muted hover:border-line2 hover:text-ink"><LayoutGrid className="h-4 w-4" /> Grid</button>}
-          <button type="button" onClick={() => fullscreen(grid.current)} className="flex h-9 items-center gap-1.5 rounded-lg border border-line px-3 text-[13px] font-medium text-muted hover:border-line2 hover:text-ink">
-            {isFull ? <Minimize2 className="h-4 w-4" /> : <Expand className="h-4 w-4" />} {isFull ? 'Exit full screen' : 'Full screen all'}
-          </button>
+          {shown.length > 0 && (
+            <button type="button" onClick={() => enter()} className="flex h-9 items-center gap-1.5 rounded-lg border border-line px-3 text-[13px] font-medium text-muted hover:border-line2 hover:text-ink">
+              <Expand className="h-4 w-4" /> Full screen
+            </button>
+          )}
         </div>
       </div>
 
-      <div ref={grid} className="stream-grid">
-        {!shown.length ? (
-          <p className="rounded-card border border-dashed border-line2 px-4 py-14 text-center text-sm text-muted">You&apos;ve switched every stream off. Tap one above to bring it back.</p>
-        ) : (
-          <div className={`flex flex-col gap-2 ${chatSrc ? 'lg:flex-row' : ''}`}>
-            <div className="min-w-0 flex-1 space-y-2">
-              {big && (
-                <div className={rest.length ? 'grid gap-2 xl:grid-cols-[minmax(0,1fr)_260px]' : ''}>
-                  {tile(big, true)}
-                  {rest.length > 0 && (
-                    <div className="no-scrollbar flex gap-2 overflow-x-auto xl:flex-col xl:overflow-y-auto">
-                      {rest.map((s) => <div key={s.id} className="w-[220px] shrink-0 xl:w-full">{tile(s)}</div>)}
-                    </div>
-                  )}
-                </div>
-              )}
-              {!big && <div className={`grid gap-2 ${COLS[cols]}`}>{rest.map((s) => tile(s))}</div>}
-            </div>
-            {chatSrc && chatting && (
-              <aside className="flex h-[420px] w-full shrink-0 flex-col overflow-hidden rounded-card border border-line bg-panel lg:h-auto lg:min-h-[420px] lg:w-[340px]">
-                <div className="flex items-center gap-2 border-b border-line px-3 py-2">
-                  <Badge s={chatting} />
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium">{chatting.title} chat</span>
-                  <button type="button" onClick={() => setChat(null)} aria-label="Close the chat" className="rounded-md p-1.5 text-muted hover:bg-panel2 hover:text-ink"><X className="h-4 w-4" /></button>
-                </div>
-                <iframe src={chatSrc} title={`${chatting.title} chat`} className="min-h-0 w-full flex-1 bg-white" />
-              </aside>
+      <div ref={stage} className={filling ? 'fixed inset-0 z-[100] !m-0 flex flex-col bg-black text-white landscape:flex-row' : ''}>
+        {filling ? (
+          <div className="flex shrink-0 items-center gap-1 p-1.5 landscape:flex-col">
+            <button type="button" onClick={leave} className={railBtn} aria-label="Leave full screen" title="Leave full screen"><Minimize2 className="h-5 w-5" /></button>
+            <button type="button" onClick={() => setSoundOpen((o) => !o)} aria-expanded={soundOpen} aria-label="Sound" title="Sound"
+              className={`${railBtn} relative ${soundOpen ? '!bg-accent !text-white' : ''}`}>
+              {shown.some((s) => !(audio[s.id] ?? START).muted) ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
+              {blocked.length > 0 && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-amber-400" />}
+            </button>
+            {big && <button type="button" onClick={() => setFocus(null)} className={railBtn} aria-label="Back to the grid" title="Back to the grid"><LayoutGrid className="h-5 w-5" /></button>}
+            {touch && <span className="px-2 text-[12px] text-white/50 landscape:hidden">Turn your phone sideways for a bigger picture</span>}
+          </div>
+        ) : null}
+
+        <div className={`flex min-h-0 min-w-0 flex-1 gap-2 ${filling ? 'flex-col p-1.5 sm:flex-row landscape:pl-0' : `flex-col ${chatSrc ? 'lg:flex-row' : ''}`}`}>
+          <div ref={area} className="min-h-0 min-w-0 flex-1">
+            {!shown.length ? (
+              <p className="rounded-card border border-dashed border-line2 px-4 py-14 text-center text-sm text-muted">You&apos;ve switched every stream off. Tap one above to bring it back.</p>
+            ) : (
+              <div className={gridClass} style={gridStyle}>{tiles}</div>
             )}
           </div>
-        )}
+          {chatSrc && chatting && (
+            <aside className={`flex shrink-0 flex-col overflow-hidden rounded-card border border-line bg-panel text-ink ${filling ? 'h-[45%] w-full sm:h-auto sm:w-[300px]' : 'h-[420px] w-full lg:h-auto lg:min-h-[420px] lg:w-[340px]'}`}>
+              <div className="flex items-center gap-2 border-b border-line px-3 py-2">
+                <Badge s={chatting} />
+                <span className="min-w-0 flex-1 truncate text-sm font-medium">{chatting.title} chat</span>
+                <button type="button" onClick={() => setChat(null)} aria-label="Close the chat" className="rounded-md p-1.5 text-muted hover:bg-panel2 hover:text-ink"><X className="h-4 w-4" /></button>
+              </div>
+              <iframe src={chatSrc} title={`${chatting.title} chat`} className="min-h-0 w-full flex-1 bg-white" />
+            </aside>
+          )}
+        </div>
+
+        {filling && soundOpen ? <Sound {...soundProps} floating onClose={() => setSoundOpen(false)} /> : null}
       </div>
+
+      {!filling && shown.length > 0 && <Sound {...soundProps} floating={false} />}
     </section>
   );
 }

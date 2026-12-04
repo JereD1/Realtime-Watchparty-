@@ -68,3 +68,95 @@ describe("the admin sign-in", () => {
     expect(await samePassword("abd", "abc")).toBe(false);
   });
 });
+
+describe("filling the screen", () => {
+  it("picks the columns that make the biggest tiles", async () => {
+    const { fitTiles } = await import("@/lib/stream-url");
+    // A phone on its side: one stream fills the height
+    expect(fitTiles(1, 844, 390, 8)).toEqual({ cols: 1, width: 693 });
+    // Two side by side beat two stacked
+    expect(fitTiles(2, 844, 390, 8).cols).toBe(2);
+    // Four on a wide screen: 2 x 2
+    expect(fitTiles(4, 1920, 1080, 8).cols).toBe(2);
+    expect(fitTiles(0, 100, 100).width).toBe(0);
+    // A 38px bar under the video leaves less height for it
+    expect(fitTiles(1, 844, 390, 8, 38).width).toBe(625);
+  });
+});
+
+describe("player sound", () => {
+  it("builds Twitch and YouTube commands and reads their replies", async () => {
+    const { audioCommands, readAudio } = await import("@/lib/player-audio");
+    expect(audioCommands("twitch", { muted: false })).toEqual([{ eventName: 10, params: false, namespace: "twitch-embed-player-proxy" }]);
+    expect(audioCommands("twitch", { volume: 2 })).toEqual([{ eventName: 11, params: 1, namespace: "twitch-embed-player-proxy" }]);
+    expect(audioCommands("youtube", { muted: true, volume: 0.5 }).map((m) => JSON.parse(m as string).func)).toEqual(["setVolume", "mute"]);
+    expect(JSON.parse(audioCommands("youtube", { volume: 0.5 })[0] as string).args).toEqual([50]);
+    expect(readAudio("twitch", { namespace: "twitch-embed-player-proxy", eventName: "UPDATE_STATE", params: { muted: true, volume: 0.4, playback: "Playing" } })).toEqual({ muted: true, volume: 0.4, playback: "Playing" });
+    expect(readAudio("twitch", { namespace: "other", eventName: "UPDATE_STATE", params: { muted: true } })).toBeNull();
+    expect(readAudio("youtube", JSON.stringify({ event: "infoDelivery", info: { muted: false, volume: 80, playerState: 1 } }))).toEqual({ muted: false, volume: 0.8, playback: "1" });
+    expect(readAudio("youtube", JSON.stringify({ event: "infoDelivery", info: { currentTime: 3 } }))).toBeNull();
+    expect(readAudio("youtube", "not json")).toBeNull();
+  });
+});
+
+describe("site version", () => {
+  it("changes when a score or status changes, not when the order does", async () => {
+    const { versionOf } = await import("@/lib/version");
+    const a = { _id: "m1", status: "live", series_score_team1: 1, series_score_team2: 0, team1: { _id: "t1" }, team2: { _id: "t2" } };
+    const b = { _id: "m2", status: "upcoming", match_date: "2026-12-05T18:00:00Z" };
+    const t = [{ _id: "x", name: "Cup", status: "live" }];
+    const v = versionOf([a, b], t);
+    expect(versionOf([b, a], t)).toBe(v);
+    expect(versionOf([{ ...a, series_score_team1: 2 }, b], t)).not.toBe(v);
+    expect(versionOf([{ ...a, status: "completed" }, b], t)).not.toBe(v);
+    expect(versionOf([a, b], [{ ...t[0], status: "completed" }])).not.toBe(v);
+  });
+});
+
+describe("a player going muted", () => {
+  it("tells the viewer muting it from the player or the phone doing it", async () => {
+    const { afterMute } = await import("@/lib/player-audio");
+    const now = 100_000;
+    // Steady playing, then muted: the viewer did it
+    expect(afterMute({ now, changedAt: now - 60_000, apple: false })).toBe("viewer");
+    // Muted right after an ad or reconnect: the player did it, so turn it back on...
+    expect(afterMute({ now, changedAt: now - 2000, apple: false })).toBe("retry");
+    // ...but only once in a while
+    expect(afterMute({ now, changedAt: now - 2000, retriedAt: now - 10_000, apple: false })).toBe("blocked");
+    // iPhones: never try by script, ask the viewer to tap the player
+    expect(afterMute({ now, changedAt: now - 2000, apple: true })).toBe("blocked");
+    expect(afterMute({ now, backAt: now - 1000, apple: true })).toBe("blocked");
+    // We asked for sound and the player said no
+    expect(afterMute({ now, askedAt: now - 3000, apple: false })).toBe("blocked");
+  });
+});
+
+describe("staying live", () => {
+  it("reads how far behind a YouTube live stream is", async () => {
+    const { readAudio } = await import("@/lib/player-audio");
+    const msg = { event: "infoDelivery", info: { videoData: { isLive: true }, progressState: { allowSeeking: true, current: 980, seekableEnd: 1000, isAtLiveHead: false } } };
+    expect(readAudio("youtube", JSON.stringify(msg))).toEqual({ isLive: true, live: { behind: 20, atHead: false, edge: 1000 } });
+  });
+
+  it("jumps back to live after stalling, but not after the viewer went back", async () => {
+    const { shouldJumpToLive } = await import("@/lib/player-audio");
+    const live = (behind: number) => ({ behind, atHead: behind < 1, edge: 1000 });
+    // Stalling: behind grows about as fast as time passes
+    const t = {};
+    let now = 0;
+    const tick = (behind: number, playing = true) => { now += 1000; return shouldJumpToLive(t, live(behind), playing, now); };
+    expect([0, 1, 2, 4, 9, 10, 11, 12].map((b) => tick(b))).toEqual([false, false, false, false, false, false, false, false]);
+    expect(tick(13)).toBe(true);
+    // Only once every 15 seconds
+    expect(tick(14)).toBe(false);
+
+    // The viewer pulls the stream back 60 seconds: left there
+    const v = {};
+    now = 0;
+    const tick2 = (behind: number) => { now += 1000; return shouldJumpToLive(v, live(behind), true, now); };
+    tick2(0);
+    expect([60, 61, 62, 63, 64, 65, 66].map(tick2).some(Boolean)).toBe(false);
+    // Paused: left alone
+    expect(shouldJumpToLive({}, live(30), false, 1)).toBe(false);
+  });
+});
