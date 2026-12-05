@@ -13,7 +13,7 @@ export default function PrizeTable({ prizes, teams }: { prizes: Prizes; teams: M
     <section className="mx-auto max-w-3xl">
       <div className="rounded-card border border-accent/30 bg-gradient-to-br from-accent/20 via-panel to-panel px-5 py-6 text-center sm:px-8 sm:py-8">
         <p className="text-[12px] font-semibold uppercase tracking-[0.2em] text-accent">Prize breakdown</p>
-        <p className="mt-2 font-mono text-4xl font-bold tabular-nums tracking-tight sm:text-5xl">{money(sum, prizes.currency)}</p>
+        <p className="mt-2 font-mono text-4xl font-bold tabular-nums tracking-tight text-accent sm:text-5xl">{money(sum, prizes.currency)}</p>
         <p className="mt-1 text-sm text-muted">in total, across {prizes.rows.reduce((n, r) => n + spots(r), 0)} places</p>
       </div>
 
@@ -29,7 +29,7 @@ export default function PrizeTable({ prizes, teams }: { prizes: Prizes; teams: M
             return (
               <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-x-3 gap-y-2 border-b border-line px-4 py-3 last:border-0 sm:grid-cols-[minmax(0,0.9fr)_minmax(0,0.8fr)_minmax(0,1.3fr)]">
                 <span className={`text-[15px] font-bold ${MEDAL[r.from] ?? ''}`}>{placeLabel(r)}</span>
-                <span className="text-right font-mono text-[15px] font-semibold tabular-nums sm:text-left">{money(r.amount, prizes.currency)}</span>
+                <span className="text-right font-mono text-[15px] font-semibold tabular-nums text-accent sm:text-left">{money(r.amount, prizes.currency)}</span>
                 <span className="col-span-2 flex flex-wrap gap-x-4 gap-y-1.5 sm:col-span-1">
                   {r.teams.map((id) => {
                     const team = teams.get(id);

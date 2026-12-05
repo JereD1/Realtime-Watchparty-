@@ -6,6 +6,7 @@ import LocalTime from '@/components/LocalTime';
 import BracketView from '@/components/BracketView';
 import PrizeTable from '@/components/PrizeTable';
 import TeamsGrid from '@/components/TeamsGrid';
+import Leaders from '@/components/Leaders';
 import { getBrackets, getMaps, getMatches, getPlayers, getStats, getTables, getTeams, getTournament, order, type Team } from '@/lib/realtime';
 import { leaders, standings, type Row } from '@/lib/tables';
 import { participants } from '@/lib/participants';
@@ -109,31 +110,8 @@ export default async function TournamentPage({ params, searchParams }: Props) {
     const who = new Map(players.map((p) => [p._id, p]));
     const key = sort === 'kills' ? 'kills' : sort === 'maps' ? 'maps' : 'kd';
     const list = leaders(stats).sort((a, b) => b[key] - a[key] || b.kills - a.kills);
-    const head = (k: string, label: string) => <th className="px-2 py-2 text-right font-medium"><Link href={`?tab=stats&sort=${k}`} className={key === k ? 'text-ink' : 'hover:text-ink'}>{label}</Link></th>;
     body = list.length ? (
-      <div className="overflow-x-auto rounded-card border border-line bg-panel">
-        <table className="w-full min-w-[520px] text-sm">
-          <thead className="text-[11px] uppercase tracking-wider text-dim">
-            <tr><th className="w-8 px-3 py-2 text-left font-medium">#</th><th className="px-2 py-2 text-left font-medium">Player</th>{head('maps', 'Maps')}{head('kills', 'Kills')}<th className="px-2 py-2 text-right font-medium">Deaths</th>{head('kd', 'K/D')}<th className="px-3 py-2 text-right font-medium">MVPs</th></tr>
-          </thead>
-          <tbody>
-            {list.map((l, i) => {
-              const p = who.get(l.player_id), team = teams.get(l.team_id);
-              return (
-                <tr key={l.player_id} className="border-t border-line">
-                  <td className="px-3 py-2.5 font-mono text-dim">{i + 1}</td>
-                  <td className="px-2 py-2.5"><span className="flex items-center gap-2.5"><Logo team={team} size={20} /><span className="min-w-0"><span className="block truncate font-medium">{p?.name ?? 'Player'}</span><span className="block truncate text-[12px] text-dim">{team?.name}</span></span></span></td>
-                  <td className="px-2 py-2.5 text-right font-mono tabular-nums text-muted">{l.maps}</td>
-                  <td className="px-2 py-2.5 text-right font-mono tabular-nums">{l.kills}</td>
-                  <td className="px-2 py-2.5 text-right font-mono tabular-nums text-muted">{l.deaths}</td>
-                  <td className={`px-2 py-2.5 text-right font-mono font-semibold tabular-nums ${l.kd >= 1 ? 'text-win' : 'text-muted'}`}>{l.kd.toFixed(2)}</td>
-                  <td className="px-3 py-2.5 text-right font-mono tabular-nums text-muted">{l.mvps}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <Leaders list={list} players={who} teams={teams} sortKey={key} sortHref={(k) => `?tab=stats&sort=${k}`} />
     ) : <Empty title="No stats yet" text="Player stats appear once maps are played." />;
   }
 
@@ -149,7 +127,7 @@ export default async function TournamentPage({ params, searchParams }: Props) {
           <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
             {t.game && <span>{t.game}</span>}
             {t.start_date && <span><LocalTime iso={`${t.start_date.slice(0, 10)}T12:00:00Z`} style="day" />{t.end_date && t.end_date !== t.start_date ? <> – <LocalTime iso={`${t.end_date.slice(0, 10)}T12:00:00Z`} style="day" /></> : null}</span>}
-            {prizes?.rows.length ? <Link href={`/tournaments/${id}?tab=prizes`} className="font-mono hover:text-ink">{money(total(prizes.rows), prizes.currency)}</Link> : t.prize_pool ? <span className="font-mono">${t.prize_pool.toLocaleString('en-US')}</span> : null}
+            {prizes?.rows.length ? <Link href={`/tournaments/${id}?tab=prizes`} className="font-mono text-accent hover:text-ink">{money(total(prizes.rows), prizes.currency)}</Link> : t.prize_pool ? <span className="font-mono text-accent">${t.prize_pool.toLocaleString('en-US')}</span> : null}
           </p>
           <nav className="no-scrollbar mt-6 flex gap-1 overflow-x-auto" aria-label="Sections">
             {TABS.map(([k, label]) => (

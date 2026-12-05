@@ -44,7 +44,7 @@ export default function LoginPage() {
           </span>
         </label>
         {problem && <p role="alert" className="mt-3 text-sm text-live">{problem}</p>}
-        <button type="submit" disabled={busy || !password} className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-accent text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-50">
+        <button type="submit" disabled={busy || !password} className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-accent text-sm font-semibold text-accent-ink transition hover:brightness-110 disabled:opacity-50">
           {busy && <Loader2 className="h-4 w-4 animate-spin" />} Sign in
         </button>
       </form>

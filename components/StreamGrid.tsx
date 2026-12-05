@@ -9,10 +9,11 @@
 // (lib/player-audio.ts) and follows what they report, so muting inside a
 // player shows up in the bar too.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ExternalLink, Expand, Headphones, LayoutGrid, Maximize2, MessageSquare, Minimize2, PictureInPicture2, Volume2, VolumeX, X } from 'lucide-react';
+import { BarChart3, ExternalLink, Expand, Headphones, LayoutGrid, Maximize2, MessageSquare, Minimize2, MonitorPlay, Network, PictureInPicture2, Trophy, Volume2, VolumeX, X } from 'lucide-react';
 import { chatUrl, columnsFor, fitMain, fitTiles, playerUrl, watchUrl, type MainFit, type Stream } from '@/lib/stream-url';
-import type { Match } from '@/lib/realtime';
+import type { Match, MatchMap } from '@/lib/realtime';
 import { Logo, Status } from './bits';
+import type { Panel } from './WatchPanels';
 import { afterMute, audioCommands, PLAYER_ORIGIN, readAudio, shouldJumpToLive, youtubeListening, youtubeToLive, type Audio, type LiveTrack } from '@/lib/player-audio';
 
 const REFRESH_MS = 60_000;
@@ -20,6 +21,8 @@ const REFRESH_MS = 60_000;
 const COLS: Record<number, string> = { 1: 'grid-cols-1', 2: 'grid-cols-1 sm:grid-cols-2', 3: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3', 4: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4' };
 const OFF_KEY = 'watchparty:off';
 const VOLUME_KEY = 'watchparty:volume';
+// Theater mode: one main stream, the others under it, a rail beside (app/layout.tsx reads it too)
+const THEATER_KEY = 'watchparty:theater';
 // The players start muted: browsers only start a video by themselves without sound
 const START: Audio = { muted: true, volume: 1 };
 // After we change a player's sound, its reports from before the change are ignored this long
@@ -46,15 +49,17 @@ const dot = (s: Stream) => (s.source.platform === 'twitch' ? 'bg-[#9146ff]' : 'b
 
 type TileProps = {
   s: Stream; host: string; origin: string; big: boolean; chatting: boolean; filling: boolean; sound: boolean; className?: string;
+  /** Theater mode's main stream: it stays main, so no button to change that */
+  fixed?: boolean;
   onFocus: () => void; onChat: (() => void) | null; onExpand: () => void; frame: (el: HTMLIFrameElement | null) => void; onLoad: () => void;
 };
 
-function Tile({ s, host, origin, big, chatting, filling, sound, className = '', onFocus, onChat, onExpand, frame, onLoad }: TileProps) {
+function Tile({ s, host, origin, big, chatting, filling, sound, className = '', fixed, onFocus, onChat, onExpand, frame, onLoad }: TileProps) {
   // The stream's buttons sit on a bar under the video, never on it, so they can't
   // cover the player's own controls (on phones its mute button is at the top)
   const cap = `flex h-8 w-8 items-center justify-center rounded-md transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${filling ? 'text-white/70 hover:bg-white/10 hover:text-white' : 'text-muted hover:bg-panel2 hover:text-ink'}`;
   return (
-    <div className={`stream-tile flex w-full flex-col overflow-hidden border ${filling ? 'rounded-md bg-[#0d0d12]' : 'rounded-card bg-panel'} ${chatting ? 'border-accent' : filling ? 'border-white/10' : 'border-line'} ${className}`}>
+    <div className={`stream-tile flex w-full flex-col overflow-hidden border ${filling ? 'rounded-md bg-black/55' : 'rounded-card bg-panel'} ${chatting ? 'border-accent' : filling ? 'border-white/10' : 'border-line'} ${className}`}>
       <div className="relative aspect-video w-full bg-black">
         {/* Twitch needs this site's address, so the player waits until the browser knows it */}
         {host && (
@@ -70,11 +75,13 @@ function Tile({ s, host, origin, big, chatting, filling, sound, className = '', 
         <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{s.title}</span>
         {sound && <Volume2 className="h-3.5 w-3.5 shrink-0 text-accent" aria-label="Sound on" />}
         <span className="flex shrink-0 gap-0.5">
-          <button type="button" className={cap} onClick={onFocus} aria-label={big ? 'Back to the grid' : `Make ${s.title} the main stream`} title={big ? 'Back to the grid' : 'Make main'}>
-            {big ? <LayoutGrid className="h-4 w-4" /> : <PictureInPicture2 className="h-4 w-4" />}
-          </button>
+          {!fixed && (
+            <button type="button" className={cap} onClick={onFocus} aria-label={big ? 'Back to the grid' : `Make ${s.title} the main stream`} title={big ? 'Back to the grid' : 'Make main'}>
+              {big ? <LayoutGrid className="h-4 w-4" /> : <PictureInPicture2 className="h-4 w-4" />}
+            </button>
+          )}
           {onChat && (
-            <button type="button" className={`${cap} ${chatting ? '!bg-accent !text-white' : ''}`} onClick={onChat} aria-pressed={chatting} aria-label={`${chatting ? 'Hide' : 'Show'} the chat for ${s.title}`} title="Chat">
+            <button type="button" className={`${cap} ${chatting ? '!bg-accent !text-accent-ink' : ''}`} onClick={onChat} aria-pressed={chatting} aria-label={`${chatting ? 'Hide' : 'Show'} the chat for ${s.title}`} title="Chat">
               <MessageSquare className="h-4 w-4" />
             </button>
           )}
@@ -111,33 +118,76 @@ function MutedNote({ streams, blocked, onDismiss, className }: { streams: Stream
   );
 }
 
-// The live matches, under the streams when they fill the screen. Not links:
+// The live matches, under the streams when they fill the screen, with each map
+// played so far (who won it, and its score) and the one being played. Not links:
 // leaving the page would stop the streams.
-function LiveNow({ matches }: { matches: Match[] }) {
+const MODE_SHORT: Record<string, string> = { 'search and destroy': 'SnD', hardpoint: 'Hardpoint', control: 'Control' };
+
+function MapChip({ mm, m, now }: { mm: MatchMap; m: Match; now: boolean }) {
+  const a = mm.team1_score ?? 0, b = mm.team2_score ?? 0;
+  const winner = mm.winning_team_id === m.team1?._id ? m.team1 : mm.winning_team_id === m.team2?._id ? m.team2 : null;
+  const won1 = winner && winner === m.team1, won2 = winner && winner === m.team2;
+  const mode = mm.game_mode ? MODE_SHORT[mm.game_mode.toLowerCase()] ?? mm.game_mode : null;
   return (
-    <section aria-label="Live matches" className="no-scrollbar flex gap-2 overflow-x-auto [&>*:first-child]:ml-auto [&>*:last-child]:mr-auto">
+    <span className={`flex shrink-0 items-center gap-2 rounded-md py-1 pl-2 pr-2.5 text-[13px] ${now ? 'bg-live/15 ring-1 ring-live/40' : 'bg-white/[0.06]'}`}
+      title={`Map ${mm.map_number}${mm.map_name ? `, ${mm.map_name}` : ''}${mm.game_mode ? `, ${mm.game_mode}` : ''}${winner ? `: ${winner.name} won ${a}–${b}` : now ? ': being played' : ''}`}>
+      {now ? <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-live" aria-hidden /> : winner ? <Logo team={winner} size={18} /> : null}
+      <span className="font-medium text-white/50">M{mm.map_number}</span>
+      <span className="max-w-[9rem] truncate font-semibold text-white/90">{mm.map_name ?? mode ?? 'Map'}</span>
+      {mm.map_name && mode && <span className="hidden text-white/45 xl:inline">{mode}</span>}
+      {(winner || now) && (
+        <span className="font-mono font-semibold tabular-nums">
+          <span className={won1 ? 'text-accent' : now ? 'text-white' : 'text-white/50'}>{a}</span>
+          <span className="mx-0.5 text-white/35">–</span>
+          <span className={won2 ? 'text-accent' : now ? 'text-white' : 'text-white/50'}>{b}</span>
+        </span>
+      )}
+    </span>
+  );
+}
+
+function LiveNow({ matches, maps }: { matches: Match[]; maps: Record<string, MatchMap[]> }) {
+  return (
+    <>
       {matches.map((m) => {
         const s1 = m.series_score_team1 ?? 0, s2 = m.series_score_team2 ?? 0;
-        const meta = [m.round, m.series_type?.toUpperCase()].filter(Boolean).join(' · ');
+        const meta = [m.round, m.series_type?.toUpperCase().replace('BO', 'Bo')].filter(Boolean).join(', ');
+        const name = (lost: boolean) => `max-w-[12rem] truncate text-base font-semibold ${lost ? 'text-white/55' : ''}`;
+        // Played maps, then the one being played (marked live, or else the first not finished)
+        const list = [...(maps[m._id] ?? [])].sort((x, y) => x.map_number - y.map_number);
+        const done = (mm: MatchMap) => mm.status === 'completed' || !!mm.winning_team_id;
+        const current = list.find((mm) => !done(mm) && mm.status && mm.status !== 'pending') ?? list.find((mm) => !done(mm));
+        const shown = list.filter((mm) => done(mm) || mm === current);
         return (
-          <div key={m._id} className="flex shrink-0 items-center gap-3 rounded-md border border-white/10 bg-[#0d0d12] py-2 pl-3 pr-4">
-            <Status status="live" />
-            <span className="flex min-w-0 items-center gap-2">
-              <Logo team={m.team1} size={24} />
-              <span className={`max-w-[10rem] truncate text-sm font-semibold ${s1 < s2 ? 'text-white/60' : ''}`}>{m.team1?.name ?? 'TBD'}</span>
-            </span>
-            <span className="font-mono text-lg font-bold tabular-nums">{s1}<span className="mx-1.5 text-white/40">-</span>{s2}</span>
-            <span className="flex min-w-0 items-center gap-2">
-              <span className={`max-w-[10rem] truncate text-sm font-semibold ${s2 < s1 ? 'text-white/60' : ''}`}>{m.team2?.name ?? 'TBD'}</span>
-              <Logo team={m.team2} size={24} />
-            </span>
-            {meta && <span className="hidden whitespace-nowrap text-[12px] text-white/50 md:inline">{meta}</span>}
+          <div key={m._id} className="flex shrink-0 flex-col items-center gap-2 rounded-lg border border-white/10 bg-black/55 py-2.5 pl-4 pr-5">
+            <div className="flex items-center gap-4">
+              <Status status="live" />
+              <span className="flex min-w-0 items-center gap-2.5">
+                <Logo team={m.team1} size={32} />
+                <span className={name(s1 < s2)}>{m.team1?.name ?? 'TBD'}</span>
+              </span>
+              <span className="font-mono text-2xl font-bold tabular-nums text-accent [text-shadow:0_0_20px_rgb(var(--accent)/0.4)]">
+                <span className={s1 < s2 ? 'text-accent/50' : ''}>{s1}</span><span className="mx-2 text-white/35">–</span><span className={s2 < s1 ? 'text-accent/50' : ''}>{s2}</span>
+              </span>
+              <span className="flex min-w-0 items-center gap-2.5">
+                <span className={name(s2 < s1)}>{m.team2?.name ?? 'TBD'}</span>
+                <Logo team={m.team2} size={32} />
+              </span>
+              {meta && <span className="hidden whitespace-nowrap text-[13px] text-white/50 md:inline">{meta}</span>}
+            </div>
+            {shown.length > 0 && (
+              <div aria-label="Maps" className="flex flex-wrap justify-center gap-1.5">
+                {shown.map((mm) => <MapChip key={mm._id} mm={mm} m={m} now={mm === current} />)}
+              </div>
+            )}
           </div>
         );
       })}
-    </section>
+    </>
   );
 }
+
+const PANEL_ICON = { bracket: Network, stats: BarChart3, prizes: Trophy } as const;
 
 // The sound controls, in their own place: a bar under the grid, or a panel over
 // the streams when they fill the screen
@@ -151,7 +201,7 @@ function Sound({ streams, audio, floating, blocked, onChange, onOnly, onMuteAll,
       <div key={s.id} className={`flex shrink-0 items-center gap-1.5 rounded-lg border py-1 pl-1 pr-1.5 ${blocked.includes(s.id) ? 'border-amber-400/60' : on ? 'border-accent/50 bg-accent/10' : floating ? 'border-white/10' : 'border-line bg-page/60'} ${floating ? 'w-full' : ''}`}>
         <button type="button" onClick={() => onChange(s.id, on ? { muted: true } : { muted: false, ...(a.volume > 0 ? {} : { volume: 0.5 }) })} aria-pressed={on}
           aria-label={`${on ? 'Mute' : 'Turn on the sound for'} ${s.title}`} title={on ? 'Mute' : 'Sound on'}
-          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors ${on ? 'bg-accent text-white' : 'text-muted hover:bg-panel2 hover:text-ink'}`}>
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors ${on ? 'bg-accent text-accent-ink shadow-[0_0_16px_rgb(var(--accent)/0.45)]' : 'text-muted hover:bg-panel2 hover:text-ink'}`}>
           {on ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
         </button>
         <span className={`flex min-w-0 items-center gap-1.5 text-[13px] font-medium ${floating ? 'flex-1' : 'max-w-[10rem]'}`}>
@@ -160,7 +210,7 @@ function Sound({ streams, audio, floating, blocked, onChange, onOnly, onMuteAll,
         </span>
         <input type="range" min={0} max={100} step={1} value={Math.round((a.muted ? 0 : a.volume) * 100)}
           onChange={(e) => onChange(s.id, { volume: Number(e.target.value) / 100, muted: Number(e.target.value) === 0 })}
-          aria-label={`Volume for ${s.title}`} className={`h-1 cursor-pointer accent-accent ${floating ? 'w-24' : 'hidden w-20 sm:block lg:w-24'}`} />
+          aria-label={`Volume for ${s.title}`} className={`h-1 cursor-pointer accent-ink ${floating ? 'w-24' : 'hidden w-20 sm:block lg:w-24'}`} />
         {many && (
           <button type="button" onClick={() => onOnly(s.id)} aria-label={`Only hear ${s.title}`} title="Only this one"
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-dim transition-colors hover:bg-panel2 hover:text-ink">
@@ -204,7 +254,9 @@ function Sound({ streams, audio, floating, blocked, onChange, onOnly, onMuteAll,
   );
 }
 
-export default function StreamGrid({ initial, live = [] }: { initial: Stream[]; live?: Match[] }) {
+/** `art`: the tournament's picture, blurred behind the streams when they fill the screen */
+/** `panels`: the tournament's bracket, stats and prizes, opened under the streams in full screen */
+export default function StreamGrid({ initial, live = [], liveMaps = {}, side, art, panels = [] }: { initial: Stream[]; live?: Match[]; liveMaps?: Record<string, MatchMap[]>; side?: React.ReactNode; art?: string; panels?: Panel[] }) {
   const [streams, setStreams] = useState(initial);
   const [host, setHost] = useState('');
   const [origin, setOrigin] = useState('');
@@ -212,11 +264,15 @@ export default function StreamGrid({ initial, live = [] }: { initial: Stream[]; 
   const [focus, setFocus] = useState<string | null>(null);
   const [chat, setChat] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>(false);
+  const [panel, setPanel] = useState<Panel['key'] | null>(null);
+  const panelOpen = useRef(false);
+  panelOpen.current = !!panel;
   const [soundOpen, setSoundOpen] = useState(false);
   const [audio, setAudio] = useState<Record<string, Audio>>({});
   const [fit, setFit] = useState({ cols: 1, width: 0 });
   const [mainFit, setMainFit] = useState<MainFit | null>(null);
   const [touch, setTouch] = useState(false);
+  const [theater, setTheater] = useState(false);
 
   const section = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -252,6 +308,7 @@ export default function StreamGrid({ initial, live = [] }: { initial: Stream[]; 
     setOrigin(window.location.origin);
     setTouch(window.matchMedia('(pointer: coarse)').matches);
     try { setOff(JSON.parse(localStorage.getItem(OFF_KEY) ?? '[]')); } catch { /* none */ }
+    try { setTheater(localStorage.getItem(THEATER_KEY) === '1'); } catch { /* none */ }
     try {
       const v = JSON.parse(localStorage.getItem(VOLUME_KEY) ?? '{}');
       if (v && typeof v === 'object') saved.current = v;
@@ -274,6 +331,21 @@ export default function StreamGrid({ initial, live = [] }: { initial: Stream[]; 
     const iv = setInterval(load, REFRESH_MS);
     return () => clearInterval(iv);
   }, []);
+
+  const flipTheater = useCallback(() => {
+    setTheater((t) => {
+      try { localStorage.setItem(THEATER_KEY, t ? '0' : '1'); } catch { /* private window */ }
+      return !t;
+    });
+  }, []);
+
+  // The page hides the sections the rail shows while theater mode is on (and there's something to watch)
+  const theaterOn = theater && shown.length > 0;
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theaterOn) root.setAttribute('data-theater', ''); else root.removeAttribute('data-theater');
+    return () => root.removeAttribute('data-theater');
+  }, [theaterOn]);
 
   const toggle = useCallback((id: string) => {
     setOff((list) => {
@@ -417,6 +489,7 @@ export default function StreamGrid({ initial, live = [] }: { initial: Stream[]; 
   const leave = useCallback(() => {
     setMode(false);
     setSoundOpen(false);
+    setPanel(null);
     realFull.current = false;
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
     try { screen.orientation?.unlock?.(); } catch { /* not supported */ }
@@ -467,7 +540,8 @@ export default function StreamGrid({ initial, live = [] }: { initial: Stream[]; 
     root.style.overflow = 'hidden';
     // Escape always leaves. Browsers that really fill the screen leave by themselves
     // on Escape, but some (OBS's browser) say they're full screen and don't.
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') leave(); };
+    // An open panel (bracket, stats, prizes) closes first
+    const onKey = (e: KeyboardEvent) => { if (e.key !== 'Escape') return; if (panelOpen.current) setPanel(null); else leave(); };
     // A click in a player gives that player the keyboard, and then Escape never
     // reaches this page: take the keyboard back. Not from the chat, which is typed in.
     let t: ReturnType<typeof setTimeout> | undefined;
@@ -496,6 +570,10 @@ export default function StreamGrid({ initial, live = [] }: { initial: Stream[]; 
   const filling = !!mode;
   // Filling the screen with a main stream: it big, the others small beside or under it
   const withMain = filling && !!big && rest.length > 0;
+  // Theater mode (not while filling the screen): the main stream is the chosen one, or the first
+  const theaterView = theaterOn && !filling;
+  const main = theaterView ? big ?? shown[0] ?? null : big;
+  const others = theaterView ? shown.length - 1 : 0;
 
   // The biggest tiles that fit the screen
   useEffect(() => {
@@ -511,8 +589,10 @@ export default function StreamGrid({ initial, live = [] }: { initial: Stream[]; 
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
+    // The bar under the streams grows when a panel opens
+    if (liveBar.current) ro.observe(liveBar.current);
     return () => ro.disconnect();
-  }, [filling, withMain, rest.length, shown.length, chatSrc, live.length]);
+  }, [filling, withMain, rest.length, shown.length, chatSrc, live.length, panel, panels.length]);
 
   if (!streams.length) {
     return (
@@ -526,12 +606,14 @@ export default function StreamGrid({ initial, live = [] }: { initial: Stream[]; 
   // One flat list in every layout, so a player never reloads when the layout changes
   const tiles = shown.map((s) => {
     const isBig = big?.id === s.id;
+    const isMain = main?.id === s.id;
     const a = audio[s.id] ?? START;
     let cls = '';
     if (withMain) cls = isBig ? `order-first self-start ${mainFit?.beside === false ? '[grid-column:1/-1]' : '[grid-row:1/-1]'}` : mainFit?.beside === false ? '' : '[grid-column:2]';
+    else if (theaterView) cls = isMain ? `order-first ${others ? 'col-span-2 lg:col-span-4' : ''}` : 'self-start';
     else if (big) cls = isBig ? 'order-first col-span-2 sm:col-span-3 xl:col-span-1 xl:[grid-row:span_var(--rows)]' : 'self-start';
     return (
-      <Tile key={s.id} s={s} host={host} origin={origin} big={isBig} chatting={chat === s.id} filling={filling} sound={!a.muted && a.volume > 0} className={cls}
+      <Tile key={s.id} s={s} host={host} origin={origin} big={isBig} chatting={chat === s.id} filling={filling} sound={!a.muted && a.volume > 0} className={cls} fixed={theaterView && isMain}
         onFocus={() => setFocus(isBig ? null : s.id)}
         onChat={chatUrl(s.source, 'x') ? () => setChat(chat === s.id ? null : s.id) : null}
         onExpand={() => enter(s.id)}
@@ -542,6 +624,8 @@ export default function StreamGrid({ initial, live = [] }: { initial: Stream[]; 
 
   const gridClass = filling
     ? 'grid shrink-0 content-center justify-center gap-2'
+    : theaterView
+      ? `grid gap-2 ${others ? 'grid-cols-2 lg:grid-cols-4' : 'grid-cols-1'}`
     : big
       ? 'grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-[minmax(0,1fr)_260px]'
       : `grid gap-2 ${COLS[columnsFor(rest.length)]}`;
@@ -558,7 +642,7 @@ export default function StreamGrid({ initial, live = [] }: { initial: Stream[]; 
   };
   const gridStyle = (filling
     ? withMain && mainFit ? mainStyle(mainFit) : { gridTemplateColumns: `repeat(${fit.cols}, ${fit.width}px)` }
-    : big ? { '--rows': Math.max(1, rest.length) } : undefined) as React.CSSProperties | undefined;
+    : big && !theaterView ? { '--rows': Math.max(1, rest.length) } : undefined) as React.CSSProperties | undefined;
 
   const railBtn = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent';
   const soundProps = { streams: shown, audio, blocked, onChange: change, onOnly: only, onMuteAll: muteAll, onDismiss: () => setBlocked([]) };
@@ -572,7 +656,7 @@ export default function StreamGrid({ initial, live = [] }: { initial: Stream[]; 
               const on = !off.includes(s.id);
               return (
                 <button key={s.id} type="button" onClick={() => toggle(s.id)} aria-pressed={on}
-                  className={`flex shrink-0 items-center gap-2 rounded-full border py-1.5 pl-2 pr-3 text-[13px] font-medium transition-colors ${on ? 'border-accent/50 bg-accent/15 text-ink' : 'border-line text-dim hover:text-muted'}`}>
+                  className={`flex shrink-0 items-center gap-2 rounded-full border py-1.5 pl-2 pr-3 text-[13px] font-medium transition-colors ${on ? 'border-line2 bg-panel2 text-ink' : 'border-line text-dim hover:text-muted'}`}>
                   <span className={`h-2 w-2 rounded-full ${on ? dot(s) : 'bg-line2'}`} />
                   {s.title}
                 </button>
@@ -581,7 +665,13 @@ export default function StreamGrid({ initial, live = [] }: { initial: Stream[]; 
           </div>
         )}
         <div className="ml-auto flex gap-1.5">
-          {big && <button type="button" onClick={() => setFocus(null)} className="flex h-9 items-center gap-1.5 rounded-lg border border-line px-3 text-[13px] font-medium text-muted hover:border-line2 hover:text-ink"><LayoutGrid className="h-4 w-4" /> Grid</button>}
+          {big && !theaterView && <button type="button" onClick={() => setFocus(null)} className="flex h-9 items-center gap-1.5 rounded-lg border border-line px-3 text-[13px] font-medium text-muted hover:border-line2 hover:text-ink"><LayoutGrid className="h-4 w-4" /> Grid</button>}
+          {shown.length > 0 && (
+            <button type="button" onClick={flipTheater} aria-pressed={theater} title={theater ? 'Leave theater mode' : 'Theater mode'}
+              className={`hidden h-9 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-medium transition-colors lg:flex ${theater ? 'border-line2 bg-panel2 text-ink' : 'border-line text-muted hover:border-line2 hover:text-ink'}`}>
+              <MonitorPlay className="h-4 w-4" /> Theater
+            </button>
+          )}
           {shown.length > 0 && (
             <button type="button" onClick={() => enter()} className="flex h-9 items-center gap-1.5 rounded-lg border border-line px-3 text-[13px] font-medium text-muted hover:border-line2 hover:text-ink">
               <Expand className="h-4 w-4" /> Full screen
@@ -591,11 +681,13 @@ export default function StreamGrid({ initial, live = [] }: { initial: Stream[]; 
       </div>
 
       <div ref={stage} tabIndex={filling ? -1 : undefined} className={filling ? 'fixed inset-0 z-[100] !m-0 flex flex-col bg-black text-white outline-none landscape:flex-row' : ''}>
+        {/* Inside the stage, so it's there in real full screen too (only the stage shows then) */}
+        {filling && art && <div className="wp-stage-backdrop" aria-hidden><div style={{ backgroundImage: `url("${art.replace(/"/g, '%22')}")` }} /></div>}
         {filling ? (
           <div className="flex shrink-0 items-center gap-1 p-1.5 landscape:flex-col">
             <button type="button" onClick={leave} className={railBtn} aria-label="Leave full screen" title="Leave full screen"><Minimize2 className="h-5 w-5" /></button>
             <button type="button" onClick={() => setSoundOpen((o) => !o)} aria-expanded={soundOpen} aria-label="Sound" title="Sound"
-              className={`${railBtn} relative ${soundOpen ? '!bg-accent !text-white' : ''}`}>
+              className={`${railBtn} relative ${soundOpen ? '!bg-accent !text-accent-ink' : ''}`}>
               {shown.some((s) => !(audio[s.id] ?? START).muted) ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
               {blocked.length > 0 && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-amber-400" />}
             </button>
@@ -604,15 +696,48 @@ export default function StreamGrid({ initial, live = [] }: { initial: Stream[]; 
           </div>
         ) : null}
 
-        <div className={`flex min-h-0 min-w-0 flex-1 gap-2 ${filling ? 'flex-col p-1.5 sm:flex-row landscape:pl-0' : `flex-col ${chatSrc ? 'lg:flex-row' : ''}`}`}>
+        <div className={`flex min-h-0 min-w-0 flex-1 gap-2 ${filling ? 'flex-col p-1.5 sm:flex-row landscape:pl-0' : `flex-col ${chatSrc || (theaterView && side) ? 'lg:flex-row' : ''} ${theaterView ? 'lg:gap-4' : ''}`}`}>
           {/* Filling the screen: the streams and the live matches under them, centred together */}
-          <div ref={area} className={`min-h-0 min-w-0 flex-1 ${filling ? 'flex flex-col justify-center gap-2' : ''}`}>
+          <div ref={area} className={`min-h-0 min-w-0 flex-1 ${filling ? 'flex flex-col gap-2' : ''}`}>
             {!shown.length ? (
               <p className="rounded-card border border-dashed border-line2 px-4 py-14 text-center text-sm text-muted">You&apos;ve switched every stream off. Tap one above to bring it back.</p>
             ) : (
               <div className={gridClass} style={gridStyle}>{tiles}</div>
             )}
-            {filling && live.length > 0 && <div ref={liveBar} className="shrink-0 [@media(max-height:560px)]:hidden"><LiveNow matches={live} /></div>}
+            {theaterView && shown.length > 0 && <div className="mt-3"><Sound {...soundProps} floating={false} /></div>}
+            {/* Under the streams: the live matches, and the bracket, stats and prizes to open without leaving */}
+            {filling && (live.length > 0 || panels.length > 0) && (
+              <div ref={liveBar} className="flex shrink-0 flex-col gap-2 [@media(max-height:560px)]:hidden">
+                <div className="no-scrollbar flex items-center gap-2 overflow-x-auto [&>*:first-child]:ml-auto [&>*:last-child]:mr-auto">
+                  <LiveNow matches={live} maps={liveMaps} />
+                  {panels.length > 0 && (
+                    <div role="group" aria-label="Tournament" className="flex shrink-0 gap-1 rounded-lg border border-white/10 bg-black/55 p-1">
+                      {panels.map((p) => {
+                        const Icon = PANEL_ICON[p.key];
+                        const on = panel === p.key;
+                        return (
+                          <button key={p.key} type="button" onClick={() => setPanel(on ? null : p.key)} aria-pressed={on}
+                            className={`flex h-10 items-center gap-2 rounded-md px-3.5 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${on ? 'bg-white text-black' : 'text-white/75 hover:bg-white/10 hover:text-white'}`}>
+                            <Icon className="h-4 w-4" /> {p.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+                {panel && (
+                  // Links in it would leave the page and stop the streams, so they don't go anywhere here
+                  <div role="region" aria-label={panels.find((p) => p.key === panel)?.label}
+                    className="flex h-[min(44vh,520px)] flex-col overflow-hidden rounded-lg border border-white/10 bg-black/60 text-ink backdrop-blur-md">
+                    <div className="flex shrink-0 items-center gap-2 py-1.5 pl-4 pr-1.5">
+                      <p className="flex-1 text-sm font-semibold">{panels.find((p) => p.key === panel)?.label}</p>
+                      <button type="button" onClick={() => setPanel(null)} aria-label="Close" className="rounded-md p-1.5 text-white/70 hover:bg-white/10 hover:text-white"><X className="h-4 w-4" /></button>
+                    </div>
+                    <div className="min-h-0 flex-1 overflow-auto px-4 pb-4 [&_a]:pointer-events-none">{panels.find((p) => p.key === panel)?.node}</div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
           {chatSrc && chatting && (
             <aside className={`flex shrink-0 flex-col overflow-hidden rounded-card border border-line bg-panel text-ink ${filling ? 'h-[45%] w-full sm:h-auto sm:w-[300px]' : 'h-[420px] w-full lg:h-auto lg:min-h-[420px] lg:w-[340px]'}`}>
@@ -624,12 +749,14 @@ export default function StreamGrid({ initial, live = [] }: { initial: Stream[]; 
               <iframe src={chatSrc} title={`${chatting.title} chat`} className="min-h-0 w-full flex-1 bg-white" />
             </aside>
           )}
+          {/* Theater mode: the rail beside the streams, where the chat goes when it's open */}
+          {theaterView && side && !chatSrc && <aside aria-label="Matches" className="hidden w-[340px] shrink-0 self-start lg:block">{side}</aside>}
         </div>
 
         {filling && soundOpen ? <Sound {...soundProps} floating onClose={() => setSoundOpen(false)} /> : null}
       </div>
 
-      {!filling && shown.length > 0 && <Sound {...soundProps} floating={false} />}
+      {!filling && !theaterView && shown.length > 0 && <Sound {...soundProps} floating={false} />}
     </section>
   );
 }

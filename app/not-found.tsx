@@ -5,7 +5,7 @@ export default function NotFound() {
     <main className="mx-auto max-w-xl px-4 py-24 text-center">
       <h1 className="text-3xl font-semibold tracking-[-0.03em]">Nothing here</h1>
       <p className="mt-2 text-muted">That page doesn’t exist, or it was removed.</p>
-      <Link href="/" className="mt-6 inline-flex h-11 items-center rounded-lg bg-accent px-5 text-sm font-semibold text-white">Back to the streams</Link>
+      <Link href="/" className="mt-6 inline-flex h-11 items-center rounded-lg bg-accent px-5 text-sm font-semibold text-accent-ink">Back to the streams</Link>
     </main>
   );
 }

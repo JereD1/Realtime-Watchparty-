@@ -41,10 +41,15 @@ export const REALTIME_TAG = "realtime";
 /**
  * One Watch Party API answer, or null when Realtime couldn't be reached.
  * `fresh` skips the 30-second copy (for checking whether anything changed).
+ *
+ * Asked without Realtime's ?cache=1: its CDN can keep an answer for up to two
+ * and a half minutes, so a finished match took that long to show here. This
+ * site's own 30-second copy (renewed as soon as /api/updates sees a change)
+ * already keeps Realtime from being asked on every visit.
  */
 async function get<T>(path: string, fresh = false): Promise<T | null> {
   try {
-    const url = `${BASE}/api/watchparty${path}${path.includes("?") ? "&" : "?"}cache=1`;
+    const url = `${BASE}/api/watchparty${path}`;
     const res = await fetch(url, fresh ? { cache: "no-store" } : { next: { revalidate: 30, tags: [REALTIME_TAG] } });
     return res.ok ? ((await res.json()) as T) : null;
   } catch (error) {

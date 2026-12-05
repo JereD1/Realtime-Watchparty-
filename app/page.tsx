@@ -2,8 +2,10 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import StreamGrid from '@/components/StreamGrid';
 import Upcoming from '@/components/Upcoming';
+import TheaterRail from '@/components/TheaterRail';
+import { watchPanels } from '@/components/WatchPanels';
 import { Empty, MatchRow } from '@/components/bits';
-import { getMatches, getTournaments, order } from '@/lib/realtime';
+import { getMaps, getMatches, getTournaments, order, type MatchMap } from '@/lib/realtime';
 import { liveStreams } from '@/lib/streams';
 
 export const revalidate = 30;
@@ -15,12 +17,28 @@ export default async function WatchPage() {
   const since = Date.now() - 12 * 3600_000;
   const coming = sorted.filter((m) => m.status === 'live' || (m.status !== 'completed' && m.match_date && Date.parse(m.match_date) > since)).slice(0, 60);
   const recent = sorted.filter((m) => m.status === 'completed').slice(0, 4);
+  const live = sorted.filter((m) => m.status === 'live');
+  // The tournament being played: the live match's, else the live one, else the latest
+  const current = tournaments.find((t) => t._id === live[0]?.tournament?._id) ?? tournaments.find((t) => t.status === 'live') ?? tournaments[0];
+  // Its bracket, stats and prizes, for the panels over the streams in full screen
+  // and the live matches' maps, for their cards there
+  const [panels, liveMaps] = await Promise.all([
+    current ? watchPanels(current._id, matches) : [],
+    Promise.all(live.map(async (m) => [m._id, await getMaps({ match_id: m._id }).catch((): MatchMap[] => [])] as const)).then(Object.fromEntries),
+  ]);
+  const rail = (
+    <TheaterRail live={live} next={coming.filter((m) => m.status !== 'live').slice(0, 4)} recent={recent}
+      tournament={tournaments.find((t) => t.status === 'live') ?? tournaments[0]} />
+  );
+  // Theater mode shows these in its rail instead (on screens wide enough for one)
+  const theaterHides = 'lg:[html[data-theater]_&]:hidden';
 
   return (
-    <main className="mx-auto max-w-7xl px-4 pb-10 pt-5 sm:px-6 sm:pt-8">
-      <StreamGrid initial={streams} live={sorted.filter((m) => m.status === 'live')} />
+    <main className="mx-auto max-w-7xl px-4 pb-10 pt-5 sm:px-6 sm:pt-8 lg:[html[data-theater]_&]:max-w-[1760px]">
+      <StreamGrid initial={streams} live={live} liveMaps={liveMaps} side={rail} panels={panels}
+        art={(tournaments.find((t) => t.status === 'live' && t.header_image) ?? tournaments.find((t) => t.header_image))?.header_image} />
 
-      <div className="mt-12">
+      <div className={`mt-12 ${theaterHides}`}>
         <Upcoming
           matches={coming}
           now={Date.now()}
@@ -32,7 +50,7 @@ export default async function WatchPage() {
         />
       </div>
 
-      <div className="mt-12 grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+      <div className={`mt-12 grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] ${theaterHides}`}>
         <section aria-labelledby="results">
           <div className="mb-4 flex items-end justify-between gap-3">
             <h2 id="results" className="text-xl font-semibold tracking-[-0.02em]">Latest results</h2>

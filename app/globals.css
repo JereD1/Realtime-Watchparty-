@@ -11,7 +11,8 @@
   --ink: 240 240 245;
   --muted: 160 160 175;
   --dim: 110 110 125;
-  --accent: 139 92 246; /* violet: Watch Party */
+  --accent: 244 181 34; /* yellow: Watch Party */
+  --accent-ink: 20 16 4; /* text on yellow */
   --live: 239 54 54;    /* anything live */
   --win: 52 199 123;
   color-scheme: dark;
@@ -26,6 +27,17 @@
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
 /* A stream shown full screen fills it, whatever its own size */
+
+/* The page's backdrop: the tournament's art, blurred far out of focus, behind
+   see-through panels. Browsers without :has() keep solid panels. */
+:root:has(.wp-backdrop) { --glass: .72; }
+.wp-backdrop { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.wp-backdrop > div { position: absolute; inset: -80px; background-position: center; background-size: cover; filter: blur(70px) saturate(1.4) brightness(.55); transform: scale(1.1); }
+/* The same behind the streams when they fill the screen, darker so the videos stand out */
+.wp-stage-backdrop { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.wp-stage-backdrop > div { position: absolute; inset: -80px; background-position: center; background-size: cover; filter: blur(80px) saturate(1.3) brightness(.4); transform: scale(1.1); }
+.wp-stage-backdrop::after { content: ""; position: absolute; inset: 0; background: radial-gradient(110% 90% at 50% 40%, rgb(0 0 0 / .45), rgb(0 0 0 / .9) 85%); }
+.wp-backdrop::after { content: ""; position: absolute; inset: 0; background: radial-gradient(100% 80% at 50% 0%, rgb(var(--page) / .35), rgb(var(--page) / .88) 85%); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }

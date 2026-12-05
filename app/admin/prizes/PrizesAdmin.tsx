@@ -118,7 +118,7 @@ export default function PrizesAdmin({ tournaments, tournamentId, teams, initial,
               <p className="text-sm font-medium">No prizes for this tournament yet</p>
               <p className="mt-1 text-sm text-muted">Start with the usual 16-team places (1st, 2nd, 3rd, 4th, 5th–6th, 7th–8th, 9th–12th, 13th–16th), or add them one at a time.</p>
               <div className="mt-4 flex flex-wrap justify-center gap-2">
-                <button type="button" onClick={standard} className="h-10 rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:brightness-110">Use the 16-team places</button>
+                <button type="button" onClick={standard} className="h-10 rounded-lg bg-accent px-4 text-sm font-semibold text-accent-ink hover:brightness-110">Use the 16-team places</button>
                 <button type="button" onClick={addRow} className="flex h-10 items-center gap-1.5 rounded-lg border border-line2 px-4 text-sm font-medium hover:bg-panel2"><Plus className="h-4 w-4" /> Add a place</button>
               </div>
             </div>
@@ -179,7 +179,7 @@ export default function PrizesAdmin({ tournaments, tournamentId, teams, initial,
             </p>
             {sum !== null && rows.length > 0 && <p className="text-[12px] text-dim">Total <span className="font-mono text-muted">{money(sum, currency)}</span></p>}
           </div>
-          <button type="button" onClick={() => void save()} disabled={!dirty || busy || !check.ok || !tournamentId} className="flex h-11 shrink-0 items-center gap-2 rounded-lg bg-accent px-5 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-40">
+          <button type="button" onClick={() => void save()} disabled={!dirty || busy || !check.ok || !tournamentId} className="flex h-11 shrink-0 items-center gap-2 rounded-lg bg-accent px-5 text-sm font-semibold text-accent-ink hover:brightness-110 disabled:opacity-40">
             {busy && <Loader2 className="h-4 w-4 animate-spin" />} Save
           </button>
         </div>

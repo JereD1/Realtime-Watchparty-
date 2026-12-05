@@ -25,7 +25,7 @@ export default function AdminHeader({ title, text, current }: { title: string; t
       <nav className="mt-4 flex gap-1 border-b border-line" aria-label="Admin sections">
         {SECTIONS.map((s) => (
           <a key={s.href} href={s.href} aria-current={current === s.href ? 'page' : undefined}
-            className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors ${current === s.href ? 'border-accent text-ink' : 'border-transparent text-muted hover:text-ink'}`}>{s.label}</a>
+            className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors ${current === s.href ? 'border-ink text-ink' : 'border-transparent text-muted hover:text-ink'}`}>{s.label}</a>
         ))}
       </nav>
     </header>

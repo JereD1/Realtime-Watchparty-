@@ -43,7 +43,7 @@ export function MatchRow({ m, showTournament, timeOnly }: { m: Match; showTourna
         <Side team={m.team1} score={s1} won={won1} />
         <span className="shrink-0 text-center">
           {played ? (
-            <span className="font-mono text-xl font-semibold tabular-nums"><span className={won2 ? 'text-muted' : ''}>{s1}</span><span className="px-1.5 text-dim">–</span><span className={won1 ? 'text-muted' : ''}>{s2}</span></span>
+            <span className="font-mono text-xl font-semibold tabular-nums text-accent"><span className={won2 ? 'text-accent/50' : ''}>{s1}</span><span className="px-1.5 text-dim">–</span><span className={won1 ? 'text-accent/50' : ''}>{s2}</span></span>
           ) : (
             <span className="block text-sm font-medium text-muted">{m.match_date ? <LocalTime iso={m.match_date} style={timeOnly ? 'time' : 'full'} /> : 'TBD'}</span>
           )}

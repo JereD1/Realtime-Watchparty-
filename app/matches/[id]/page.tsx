@@ -46,8 +46,8 @@ export default async function MatchPage({ params }: Props) {
                 <span className="w-full break-words text-[15px] font-semibold sm:text-lg">{team.name}</span>
               </div>
             ) : (
-              <div key={i} className="font-mono text-4xl font-semibold tabular-nums sm:text-5xl">
-                {played ? <>{m.series_score_team1 ?? 0}<span className="px-2 text-dim">–</span>{m.series_score_team2 ?? 0}</> : <span className="text-2xl text-dim">vs</span>}
+              <div key={i} className="font-mono text-4xl font-semibold tabular-nums text-accent sm:text-5xl">
+                {played ? <><span className={(m.series_score_team1 ?? 0) < (m.series_score_team2 ?? 0) ? 'text-accent/50' : ''}>{m.series_score_team1 ?? 0}</span><span className="px-2 text-dim">–</span><span className={(m.series_score_team2 ?? 0) < (m.series_score_team1 ?? 0) ? 'text-accent/50' : ''}>{m.series_score_team2 ?? 0}</span></> : <span className="text-2xl text-dim">vs</span>}
               </div>
             ),
           )}
@@ -62,7 +62,7 @@ export default async function MatchPage({ params }: Props) {
             <section key={mm._id} className="overflow-hidden rounded-card border border-line bg-panel">
               <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
                 <p className="font-semibold">Map {mm.map_number}{mm.map_name ? ` · ${mm.map_name}` : ''}{mm.game_mode ? <span className="font-normal text-muted"> · {mm.game_mode}</span> : null}</p>
-                <p className="font-mono text-sm tabular-nums">{mm.team1_score ?? 0} – {mm.team2_score ?? 0}{winner && <span className="ml-2 font-sans text-muted">{winner.name} won</span>}</p>
+                <p className="font-mono text-sm tabular-nums text-accent">{mm.team1_score ?? 0} – {mm.team2_score ?? 0}{winner && <span className="ml-2 font-sans text-muted">{winner.name} won</span>}</p>
               </header>
               {rows.length ? (
                 <div className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-2">

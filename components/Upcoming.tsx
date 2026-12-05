@@ -121,7 +121,7 @@ export default function Upcoming({ matches, now: serverNow, days, title, more, s
                     <span className="flex min-w-0 items-center gap-2.5">
                       <Logo team={t} size={22} />
                       <span className="min-w-0 flex-1 truncate text-[14px] font-semibold">{t?.name ?? 'TBD'}</span>
-                      {isLive && <span className={`font-mono text-sm font-semibold tabular-nums ${(score ?? 0) < (other ?? 0) ? 'text-muted' : ''}`}>{score ?? 0}</span>}
+                      {isLive && <span className={`font-mono text-sm font-semibold tabular-nums ${(score ?? 0) < (other ?? 0) ? 'text-accent/50' : 'text-accent'}`}>{score ?? 0}</span>}
                     </span>
                   );
                   return (

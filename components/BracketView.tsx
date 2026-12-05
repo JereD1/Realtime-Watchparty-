@@ -123,7 +123,7 @@ export default function BracketView({ bracket, teams, matches }: { bracket: Brac
         <span className={`flex items-center gap-2 px-3 py-2 ${won ? 'text-ink' : winner ? 'text-muted' : 'text-ink'}`}>
           <Logo team={team} size={20} />
           <span className={`min-w-0 flex-1 truncate text-sm ${won ? 'font-semibold' : ''}`}>{team?.name ?? 'TBD'}</span>
-          {played && <span className={`font-mono text-sm tabular-nums ${won ? 'font-semibold' : ''}`}>{score ?? 0}</span>}
+          {played && <span className={`font-mono text-sm tabular-nums ${won ? 'font-semibold text-accent' : 'text-accent/50'}`}>{score ?? 0}</span>}
         </span>
       );
     };

@@ -1,17 +1,21 @@
 'use client';
 // Keeps open pages up to date: every 20 seconds (and on coming back to the
-// tab) it asks whether any match or tournament changed, and if so refreshes
-// the page's data in place. Nothing reloads: streams keep playing, and tabs,
-// scroll position and settings stay as they are.
+// tab) it asks for the latest version of the matches and tournaments, and when
+// that isn't the version the page was drawn with, refreshes the page's data in
+// place. Nothing reloads: streams keep playing, and tabs, scroll position and
+// settings stay as they are. A refresh that still comes back with older data
+// (a copy that hadn't caught up yet) is simply tried again on the next check.
 import { useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 
 const EVERY_MS = 20_000;
 
-export default function LiveUpdates() {
+/** `shown`: the version of the data this page was drawn with (app/layout.tsx) */
+export default function LiveUpdates({ shown }: { shown: string | null }) {
   const router = useRouter();
   const path = usePathname();
-  const seen = useRef<string | null>(null);
+  const drawn = useRef(shown);
+  drawn.current = shown;
   const off = path.startsWith('/admin');
 
   useEffect(() => {
@@ -23,10 +27,7 @@ export default function LiveUpdates() {
       try {
         const res = await fetch('/api/updates');
         const v = res.ok ? ((await res.json()) as { v?: string | null }).v : null;
-        if (v) {
-          if (seen.current && v !== seen.current) router.refresh();
-          seen.current = v;
-        }
+        if (v && v !== drawn.current) router.refresh();
       } catch { /* offline: try again next time */ }
       busy = false;
     };

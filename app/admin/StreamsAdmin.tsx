@@ -91,7 +91,7 @@ export default function StreamsAdmin() {
         <div className="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto]">
           <input className={input} value={link} onChange={(e) => setLink(e.target.value)} placeholder="Twitch or YouTube link" aria-label="Twitch or YouTube link" inputMode="url" autoComplete="off" />
           <input className={input} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={parsed?.ok ? defaultTitle(parsed.source) : 'Name (optional)'} aria-label="Name shown on the stream" maxLength={80} />
-          <button type="submit" disabled={!parsed?.ok || !rows || rows.length >= 16} className="flex h-10 items-center justify-center gap-1.5 rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-40"><Plus className="h-4 w-4" /> Add</button>
+          <button type="submit" disabled={!parsed?.ok || !rows || rows.length >= 16} className="flex h-10 items-center justify-center gap-1.5 rounded-lg bg-accent px-4 text-sm font-semibold text-accent-ink hover:brightness-110 disabled:opacity-40"><Plus className="h-4 w-4" /> Add</button>
         </div>
         {parsed && (
           <p className={`mt-2 text-[13px] ${parsed.ok ? 'text-win' : 'text-live'}`}>
@@ -139,7 +139,7 @@ export default function StreamsAdmin() {
           <p role={note && !note.ok ? 'alert' : 'status'} className={`min-w-0 flex-1 text-[13px] ${note ? (note.ok ? 'text-win' : 'text-live') : 'text-muted'}`}>
             {note?.text ?? (dirty ? 'You have changes that aren’t saved.' : 'Everything is saved.')}
           </p>
-          <button type="button" onClick={() => void save()} disabled={!dirty || busy} className="flex h-11 shrink-0 items-center gap-2 rounded-lg bg-accent px-5 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-40">
+          <button type="button" onClick={() => void save()} disabled={!dirty || busy} className="flex h-11 shrink-0 items-center gap-2 rounded-lg bg-accent px-5 text-sm font-semibold text-accent-ink hover:brightness-110 disabled:opacity-40">
             {busy && <Loader2 className="h-4 w-4 animate-spin" />} Save
           </button>
         </div>
