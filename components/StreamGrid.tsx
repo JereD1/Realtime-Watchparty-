@@ -465,9 +465,28 @@ export default function StreamGrid({ initial, live = [] }: { initial: Stream[]; 
     const root = document.documentElement;
     const was = root.style.overflow;
     root.style.overflow = 'hidden';
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.fullscreenElement) leave(); };
+    // Escape always leaves. Browsers that really fill the screen leave by themselves
+    // on Escape, but some (OBS's browser) say they're full screen and don't.
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') leave(); };
+    // A click in a player gives that player the keyboard, and then Escape never
+    // reaches this page: take the keyboard back. Not from the chat, which is typed in.
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const onBlur = () => {
+      clearTimeout(t);
+      t = setTimeout(() => {
+        const el = document.activeElement;
+        if (el instanceof HTMLIFrameElement && [...frames.current.values()].includes(el)) stage.current?.focus({ preventScroll: true });
+      }, 0);
+    };
+    stage.current?.focus({ preventScroll: true });
     window.addEventListener('keydown', onKey);
-    return () => { root.style.overflow = was; window.removeEventListener('keydown', onKey); };
+    window.addEventListener('blur', onBlur);
+    return () => {
+      clearTimeout(t);
+      root.style.overflow = was;
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('blur', onBlur);
+    };
   }, [mode, leave]);
 
   const big = shown.find((s) => s.id === focus) ?? null;
@@ -571,7 +590,7 @@ export default function StreamGrid({ initial, live = [] }: { initial: Stream[]; 
         </div>
       </div>
 
-      <div ref={stage} className={filling ? 'fixed inset-0 z-[100] !m-0 flex flex-col bg-black text-white landscape:flex-row' : ''}>
+      <div ref={stage} tabIndex={filling ? -1 : undefined} className={filling ? 'fixed inset-0 z-[100] !m-0 flex flex-col bg-black text-white outline-none landscape:flex-row' : ''}>
         {filling ? (
           <div className="flex shrink-0 items-center gap-1 p-1.5 landscape:flex-col">
             <button type="button" onClick={leave} className={railBtn} aria-label="Leave full screen" title="Leave full screen"><Minimize2 className="h-5 w-5" /></button>
