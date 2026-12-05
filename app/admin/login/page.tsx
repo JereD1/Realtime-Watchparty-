@@ -1,6 +1,7 @@
 'use client';
 import { useRef, useState } from 'react';
-import { Eye, EyeOff, Loader2, Lock } from 'lucide-react';
+import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import Mark from '@/components/Mark';
 
 export default function LoginPage() {
   const [password, setPassword] = useState('');
@@ -28,15 +29,18 @@ export default function LoginPage() {
   return (
     <main className="flex min-h-[100dvh] items-center justify-center px-4">
       <form onSubmit={submit} className="w-full max-w-sm rounded-card border border-line bg-panel p-6">
-        <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent/15 text-accent"><Lock className="h-5 w-5" /></span>
-        <h1 className="mt-4 text-xl font-semibold tracking-[-0.02em]">Watch Party admin</h1>
+        <span className="flex items-center gap-2">
+          <Mark size={36} />
+          <span className="rounded-md bg-accent/15 px-1.5 py-0.5 text-[11px] font-semibold text-accent">Admin</span>
+        </span>
+        <h1 className="mt-5 text-2xl font-semibold tracking-[-0.03em]">Watch Party admin</h1>
         <p className="mt-1 text-sm text-muted">Enter the admin password.</p>
         <label className="mt-5 block">
           <span className="sr-only">Password</span>
           <span className="relative block">
             <input ref={field} type={show ? 'text' : 'password'} autoComplete="current-password" autoFocus required value={password} onChange={(e) => { setPassword(e.target.value); setProblem(''); }} placeholder="Password"
               aria-invalid={!!problem} spellCheck={false} autoCapitalize="off" autoCorrect="off"
-              className={`h-11 w-full rounded-lg border bg-page pl-3 pr-11 text-base text-ink placeholder:text-dim focus:outline-none sm:text-sm ${problem ? 'border-live/60 focus:border-live' : 'border-line2 focus:border-accent'}`} />
+              className={`h-11 w-full rounded-lg border bg-page/70 pl-3 pr-11 text-base text-ink placeholder:text-dim focus:outline-none sm:text-sm ${problem ? 'border-live/60 focus:border-live' : 'border-line2 focus:border-accent'}`} />
             <button type="button" onClick={() => { setShow(!show); field.current?.focus(); }} aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show}
               className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-dim hover:text-ink">
               {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}

@@ -9,7 +9,7 @@
 // (lib/player-audio.ts) and follows what they report, so muting inside a
 // player shows up in the bar too.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BarChart3, ExternalLink, Expand, Headphones, LayoutGrid, Maximize2, MessageSquare, Minimize2, MonitorPlay, Network, PictureInPicture2, Trophy, Volume2, VolumeX, X } from 'lucide-react';
+import { BarChart3, ChevronDown, ExternalLink, Expand, Headphones, LayoutGrid, Maximize2, MessageSquare, Minimize2, MonitorPlay, Network, PictureInPicture2, Trophy, Volume2, VolumeX, X } from 'lucide-react';
 import { chatUrl, columnsFor, fitMain, fitTiles, playerUrl, watchUrl, type MainFit, type Stream } from '@/lib/stream-url';
 import type { Match, MatchMap } from '@/lib/realtime';
 import { Logo, Status } from './bits';
@@ -30,6 +30,9 @@ const QUIET_MS = 1200;
 const GAP = 8;
 // The bar under each stream when they fill the screen (h-9 and its border)
 const BAR = 38;
+const tall = (w: number) => (w * 9) / 16 + BAR;
+// The height left in the column of small streams beside the main one, under them
+const spareBeside = (f: MainFit, n: number) => tall(f.main) - (n * tall(f.side) + (n - 1) * GAP) - GAP;
 // A phone on its side: the streams fill the screen
 const PHONE_SIDEWAYS = '(orientation: landscape) and (pointer: coarse) and (max-height: 560px)';
 
@@ -146,18 +149,98 @@ function MapChip({ mm, m, now }: { mm: MatchMap; m: Match; now: boolean }) {
   );
 }
 
-function LiveNow({ matches, maps }: { matches: Match[]; maps: Record<string, MatchMap[]> }) {
+// Played maps, then the one being played (marked live, or else the first not finished)
+function liveMaps(list: MatchMap[] = []) {
+  const sorted = [...list].sort((x, y) => x.map_number - y.map_number);
+  const done = (mm: MatchMap) => mm.status === 'completed' || !!mm.winning_team_id;
+  const current = sorted.find((mm) => !done(mm) && mm.status && mm.status !== 'pending') ?? sorted.find((mm) => !done(mm));
+  return { current, done, all: sorted, shown: sorted.filter((mm) => done(mm) || mm === current) };
+}
+
+/** `stacked`: narrow cards, one under another, for the column beside the main stream */
+function LiveNow({ matches, maps, stacked }: { matches: Match[]; maps: Record<string, MatchMap[]>; stacked?: boolean }) {
+  // Stacked cards open to every map; one match on its own starts open
+  const [open, setOpen] = useState<Record<string, boolean>>({});
   return (
     <>
       {matches.map((m) => {
         const s1 = m.series_score_team1 ?? 0, s2 = m.series_score_team2 ?? 0;
         const meta = [m.round, m.series_type?.toUpperCase().replace('BO', 'Bo')].filter(Boolean).join(', ');
+        const { current, done, all, shown } = liveMaps(maps[m._id]);
+        const chips = shown.length > 0 && (
+          <div aria-label="Maps" className={`flex flex-wrap gap-1.5 ${stacked ? '' : 'justify-center'}`}>
+            {shown.map((mm) => <MapChip key={mm._id} mm={mm} m={m} now={mm === current} />)}
+          </div>
+        );
+        if (stacked) {
+          // A scoreboard: the series score in boxes, then the maps with their scores and
+          // winners. Closed, just the map being played; open, every map.
+          const isOpen = open[m._id] ?? matches.length === 1;
+          const list = isOpen ? all : current ? [current] : [];
+          const row = (t: Match['team1'], score: number, lead: boolean, lost: boolean) => (
+            <span className="flex items-center gap-2.5 px-3 py-1.5">
+              <Logo team={t} size={26} />
+              <span className={`min-w-0 flex-1 truncate text-sm font-semibold ${lost ? 'text-white/55' : ''}`}>{t?.name ?? 'TBD'}</span>
+              <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md font-mono text-lg font-bold tabular-nums ${lead ? 'bg-accent text-accent-ink shadow-[0_0_18px_rgb(var(--accent)/0.35)]' : 'bg-white/[0.08] text-white/70'}`}>{score}</span>
+            </span>
+          );
+          const scoreboard = (
+            <>
+              <span className="flex items-center gap-2 bg-white/[0.06] px-3 py-1.5">
+                <Status status="live" />
+                {meta && <span className="ml-auto truncate text-[12px] font-medium text-white/55">{meta}</span>}
+                {all.length > 0 && <ChevronDown className={`h-4 w-4 shrink-0 text-white/60 transition-transform ${meta ? '' : 'ml-auto'} ${isOpen ? 'rotate-180' : ''}`} />}
+              </span>
+              <span className="block py-1">
+                {row(m.team1, s1, s1 > s2, s1 < s2)}
+                {row(m.team2, s2, s2 > s1, s2 < s1)}
+              </span>
+            </>
+          );
+          return (
+            <div key={m._id} className="w-[300px] shrink-0 overflow-hidden rounded-xl bg-black/60 ring-1 ring-white/10">
+              {all.length > 0 ? (
+                <button type="button" onClick={() => setOpen((o) => ({ ...o, [m._id]: !isOpen }))} aria-expanded={isOpen}
+                  aria-label={`${m.team1?.name ?? 'TBD'} ${s1}, ${m.team2?.name ?? 'TBD'} ${s2}: ${isOpen ? 'hide' : 'show'} the maps`}
+                  className="block w-full text-left transition-colors hover:bg-white/[0.04] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent">
+                  {scoreboard}
+                </button>
+              ) : <div>{scoreboard}</div>}
+              {list.length > 0 && (
+                <ol aria-label="Maps" className="border-t border-white/[0.08] px-1.5 py-1.5 text-[13px]">
+                  {list.map((mm) => {
+                    const a = mm.team1_score ?? 0, b2 = mm.team2_score ?? 0;
+                    const winner = mm.winning_team_id === m.team1?._id ? m.team1 : mm.winning_team_id === m.team2?._id ? m.team2 : null;
+                    const now = mm === current, played = done(mm);
+                    const mode = mm.game_mode ? MODE_SHORT[mm.game_mode.toLowerCase()] ?? mm.game_mode : null;
+                    return (
+                      <li key={mm._id} className={`grid grid-cols-[1.25rem_minmax(0,1fr)_auto_1.25rem] items-center gap-2 rounded-md px-2 py-1.5 ${now ? 'bg-live/[0.14]' : ''} ${!played && !now ? 'text-white/35' : ''}`}>
+                        <span className={`font-mono text-[12px] ${now ? 'text-live' : 'text-white/40'}`}>{mm.map_number}</span>
+                        <span className="truncate">
+                          <span className="font-semibold">{mm.map_name ?? mode ?? 'Map'}</span>
+                          {mm.map_name && mode && <span className="ml-1.5 text-[12px] text-white/45">{mode}</span>}
+                        </span>
+                        <span className="font-mono font-semibold tabular-nums">
+                          {played || now ? (
+                            <>
+                              <span className={winner === m.team1 && winner ? 'text-accent' : now ? 'text-white' : 'text-white/50'}>{a}</span>
+                              <span className="mx-0.5 text-white/30">–</span>
+                              <span className={winner === m.team2 && winner ? 'text-accent' : now ? 'text-white' : 'text-white/50'}>{b2}</span>
+                            </>
+                          ) : '–'}
+                        </span>
+                        <span className="flex justify-end">
+                          {winner ? <Logo team={winner} size={18} /> : now ? <span className="h-2 w-2 animate-pulse rounded-full bg-live" title="Being played" /> : null}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+            </div>
+          );
+        }
         const name = (lost: boolean) => `max-w-[12rem] truncate text-base font-semibold ${lost ? 'text-white/55' : ''}`;
-        // Played maps, then the one being played (marked live, or else the first not finished)
-        const list = [...(maps[m._id] ?? [])].sort((x, y) => x.map_number - y.map_number);
-        const done = (mm: MatchMap) => mm.status === 'completed' || !!mm.winning_team_id;
-        const current = list.find((mm) => !done(mm) && mm.status && mm.status !== 'pending') ?? list.find((mm) => !done(mm));
-        const shown = list.filter((mm) => done(mm) || mm === current);
         return (
           <div key={m._id} className="flex shrink-0 flex-col items-center gap-2 rounded-lg border border-white/10 bg-black/55 py-2.5 pl-4 pr-5">
             <div className="flex items-center gap-4">
@@ -175,11 +258,7 @@ function LiveNow({ matches, maps }: { matches: Match[]; maps: Record<string, Mat
               </span>
               {meta && <span className="hidden whitespace-nowrap text-[13px] text-white/50 md:inline">{meta}</span>}
             </div>
-            {shown.length > 0 && (
-              <div aria-label="Maps" className="flex flex-wrap justify-center gap-1.5">
-                {shown.map((mm) => <MapChip key={mm._id} mm={mm} m={m} now={mm === current} />)}
-              </div>
-            )}
+            {chips}
           </div>
         );
       })}
@@ -278,6 +357,14 @@ export default function StreamGrid({ initial, live = [], liveMaps = {}, side, ar
   const stage = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLDivElement>(null);
   const liveBar = useRef<HTMLDivElement>(null);
+  // The live match cards: under the main stream, beside the small ones' column, or else under all the streams
+  const [cardsBelow, setCardsBelow] = useState(false);
+  const belowNow = useRef(false);
+  const barRow = useRef<HTMLDivElement>(null);
+  const belowRow = useRef<HTMLDivElement>(null);
+  // Their last heights, under all the streams and under the main one
+  const barTall = useRef(0);
+  const belowTall = useRef(200);
   const frames = useRef(new Map<string, HTMLIFrameElement>());
   const streamsNow = useRef(streams);
   streamsNow.current = streams;
@@ -580,19 +667,39 @@ export default function StreamGrid({ initial, live = [], liveMaps = {}, side, ar
     const el = area.current;
     if (!filling || !el) return;
     const measure = () => {
-      // The live matches under the streams take their share of the height
-      const under = liveBar.current?.offsetHeight ? liveBar.current.offsetHeight + GAP : 0;
-      const h = el.clientHeight - under;
-      if (withMain) setMainFit(fitMain(rest.length, el.clientWidth, h, GAP, BAR));
-      else setFit(fitTiles(shown.length, el.clientWidth, h, GAP, BAR));
+      // What's under the streams takes its share of the height. The open panel's part
+      // is worked out apart from the cards', so where they go doesn't depend on where they are.
+      const full = liveBar.current?.offsetHeight ? liveBar.current.offsetHeight + GAP : 0;
+      let base = full;
+      if (!belowNow.current && barRow.current) {
+        base = panel ? full - barRow.current.offsetHeight - GAP : 0;
+        barTall.current = full - base;
+      }
+      if (belowNow.current && belowRow.current) belowTall.current = belowRow.current.offsetHeight + GAP;
+      const w = el.clientWidth, h = el.clientHeight;
+      const extras = live.length > 0 || panels.length > 0;
+      let below = false;
+      if (withMain && extras && fitMain(rest.length, w, h - base, GAP, BAR).beside) {
+        const f = fitMain(rest.length, w, h - base - belowTall.current, GAP, BAR);
+        if (f.beside) { below = true; setMainFit(f); }
+      }
+      if (!below) {
+        const under = base + (extras ? barTall.current : 0);
+        if (withMain) setMainFit(fitMain(rest.length, w, h - under, GAP, BAR));
+        else setFit(fitTiles(shown.length, w, h - under, GAP, BAR));
+      }
+      belowNow.current = below;
+      setCardsBelow(below);
     };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     // The bar under the streams grows when a panel opens
     if (liveBar.current) ro.observe(liveBar.current);
+    // and the cards under the main stream when one opens to its maps
+    if (belowRow.current) ro.observe(belowRow.current);
     return () => ro.disconnect();
-  }, [filling, withMain, rest.length, shown.length, chatSrc, live.length, panel, panels.length]);
+  }, [filling, withMain, rest.length, shown.length, chatSrc, live.length, panel, panels.length, cardsBelow]);
 
   if (!streams.length) {
     return (
@@ -631,10 +738,9 @@ export default function StreamGrid({ initial, live = [], liveMaps = {}, side, ar
       : `grid gap-2 ${COLS[columnsFor(rest.length)]}`;
   // With a main stream beside the others: one row per small tile, and a last row
   // for whatever height the main one has past them, so the column starts at its top
-  const tall = (w: number) => (w * 9) / 16 + BAR;
   const mainStyle = (f: MainFit): React.CSSProperties => {
     if (!f.beside) return { gridTemplateColumns: `repeat(${f.cols}, ${f.side}px)` };
-    const extra = tall(f.main) - (rest.length * tall(f.side) + (rest.length - 1) * GAP) - GAP;
+    const extra = spareBeside(f, rest.length);
     return {
       gridTemplateColumns: `${f.main}px ${f.side}px`,
       gridTemplateRows: `repeat(${rest.length}, ${tall(f.side)}px)${extra > 0 ? ` ${extra}px` : ''}`,
@@ -644,6 +750,21 @@ export default function StreamGrid({ initial, live = [], liveMaps = {}, side, ar
     ? withMain && mainFit ? mainStyle(mainFit) : { gridTemplateColumns: `repeat(${fit.cols}, ${fit.width}px)` }
     : big && !theaterView ? { '--rows': Math.max(1, rest.length) } : undefined) as React.CSSProperties | undefined;
 
+  // Bracket, Stats and Prizes: open over the bottom of the screen without leaving
+  const panelToggles = panels.length > 0 && (
+    <div role="group" aria-label="Tournament" className={`shrink-0 gap-1 rounded-lg p-1 ring-1 ring-white/10 bg-black/55 ${cardsBelow ? 'flex w-40 flex-col' : 'flex'}`}>
+      {panels.map((p) => {
+        const Icon = PANEL_ICON[p.key];
+        const on = panel === p.key;
+        return (
+          <button key={p.key} type="button" onClick={() => setPanel(on ? null : p.key)} aria-pressed={on}
+            className={`flex h-10 items-center gap-2 rounded-md px-3 ${cardsBelow ? '' : 'justify-center'} text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${on ? 'bg-white text-black' : 'text-white/75 hover:bg-white/10 hover:text-white'}`}>
+            <Icon className="h-4 w-4" /> {p.label}
+          </button>
+        );
+      })}
+    </div>
+  );
   const railBtn = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent';
   const soundProps = { streams: shown, audio, blocked, onChange: change, onOnly: only, onMuteAll: muteAll, onDismiss: () => setBlocked([]) };
 
@@ -704,27 +825,24 @@ export default function StreamGrid({ initial, live = [], liveMaps = {}, side, ar
             ) : (
               <div className={gridClass} style={gridStyle}>{tiles}</div>
             )}
+            {/* Under the main stream, in the room beside the small ones' column: the live
+                matches side by side, then the bracket, stats and prizes */}
+            {withMain && cardsBelow && mainFit?.beside && (
+              <div ref={belowRow} className="mx-auto shrink-0 [@media(max-height:560px)]:hidden" style={{ width: mainFit.main + GAP + mainFit.side }}>
+                <div className="flex flex-wrap items-start gap-2" style={{ width: mainFit.main }}>
+                  <LiveNow matches={live} maps={liveMaps} stacked />
+                  {panelToggles}
+                </div>
+              </div>
+            )}
             {theaterView && shown.length > 0 && <div className="mt-3"><Sound {...soundProps} floating={false} /></div>}
             {/* Under the streams: the live matches, and the bracket, stats and prizes to open without leaving */}
-            {filling && (live.length > 0 || panels.length > 0) && (
+            {filling && (cardsBelow ? !!panel : live.length > 0 || panels.length > 0) && (
               <div ref={liveBar} className="flex shrink-0 flex-col gap-2 [@media(max-height:560px)]:hidden">
-                <div className="no-scrollbar flex items-center gap-2 overflow-x-auto [&>*:first-child]:ml-auto [&>*:last-child]:mr-auto">
+                {!cardsBelow && <div ref={barRow} className="no-scrollbar flex items-center gap-2 overflow-x-auto [&>*:first-child]:ml-auto [&>*:last-child]:mr-auto">
                   <LiveNow matches={live} maps={liveMaps} />
-                  {panels.length > 0 && (
-                    <div role="group" aria-label="Tournament" className="flex shrink-0 gap-1 rounded-lg border border-white/10 bg-black/55 p-1">
-                      {panels.map((p) => {
-                        const Icon = PANEL_ICON[p.key];
-                        const on = panel === p.key;
-                        return (
-                          <button key={p.key} type="button" onClick={() => setPanel(on ? null : p.key)} aria-pressed={on}
-                            className={`flex h-10 items-center gap-2 rounded-md px-3.5 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${on ? 'bg-white text-black' : 'text-white/75 hover:bg-white/10 hover:text-white'}`}>
-                            <Icon className="h-4 w-4" /> {p.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
+                  {panelToggles}
+                </div>}
                 {panel && (
                   // Links in it would leave the page and stop the streams, so they don't go anywhere here
                   <div role="region" aria-label={panels.find((p) => p.key === panel)?.label}

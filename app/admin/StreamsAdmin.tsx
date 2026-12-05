@@ -3,13 +3,13 @@
 // order, hide one for a while, or take it off. Saved as one list.
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, Check, ExternalLink, Eye, EyeOff, Loader2, Plus, Trash2, TriangleAlert } from 'lucide-react';
-import AdminHeader from '@/components/AdminHeader';
+import AdminHeader, { AdminBar } from '@/components/AdminHeader';
 import { defaultTitle, parseStream, watchUrl, type Stream } from '@/lib/stream-url';
 
 type Row = { id: string; title: string; url: string; hidden: boolean };
 type Note = { ok: boolean; text: string } | null;
 
-const input = 'h-10 w-full rounded-lg border border-line2 bg-page px-3 text-base text-ink placeholder:text-dim focus:border-accent focus:outline-none sm:text-sm';
+const input = 'h-10 w-full rounded-lg border border-line2 bg-page/70 px-3 text-base text-ink placeholder:text-dim focus:border-accent focus:outline-none sm:text-sm';
 const icon = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-panel2 hover:text-ink disabled:opacity-30';
 
 export default function StreamsAdmin() {
@@ -80,8 +80,10 @@ export default function StreamsAdmin() {
   }, [dirty]);
 
   return (
-    <main className="mx-auto max-w-3xl px-4 pb-32 pt-6 sm:px-6 sm:pt-10">
-      <AdminHeader title="Streams" text="What plays on the Watch page, in this order." current="/admin" />
+    <>
+    <AdminBar current="/admin" />
+    <main className="mx-auto max-w-3xl px-4 pb-32 pt-8 sm:px-6 sm:pt-12">
+      <AdminHeader title="Streams" text="What plays on the Watch page, in this order." />
 
       {storage === 'missing' && <p className="mt-5 flex gap-2 rounded-lg border border-live/40 bg-live/10 px-3 py-2.5 text-sm"><TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-live" /> No database is set up, so nothing can be saved. On Vercel, open this project’s Storage tab and add Upstash for Redis.</p>}
       {storage === 'file' && <p className="mt-5 rounded-lg border border-line bg-panel px-3 py-2.5 text-[13px] text-muted">Running on this computer without the database, so the streams are saved in <code className="font-mono">.data/streams.json</code>.</p>}
@@ -134,7 +136,7 @@ export default function StreamsAdmin() {
         )}
       </section>
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-page/95 backdrop-blur">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-page/70 backdrop-blur-xl">
         <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3 sm:px-6">
           <p role={note && !note.ok ? 'alert' : 'status'} className={`min-w-0 flex-1 text-[13px] ${note ? (note.ok ? 'text-win' : 'text-live') : 'text-muted'}`}>
             {note?.text ?? (dirty ? 'You have changes that aren’t saved.' : 'Everything is saved.')}
@@ -145,5 +147,6 @@ export default function StreamsAdmin() {
         </div>
       </div>
     </main>
+    </>
   );
 }

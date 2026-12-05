@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Loader2, Plus, Trash2, TriangleAlert, X } from 'lucide-react';
-import AdminHeader from '@/components/AdminHeader';
+import AdminHeader, { AdminBar } from '@/components/AdminHeader';
 import { Logo } from '@/components/bits';
 import { CURRENCIES, STANDARD_16, checkPrizes, money, placeLabel, spots, total, type Prizes } from '@/lib/prize-rules';
 
@@ -13,7 +13,7 @@ type TeamOption = { id: string; name: string; logo_url: string | null; in: boole
 type Row = { id: string; from: string; to: string; amount: string; teams: string[] };
 type Note = { ok: boolean; text: string } | null;
 
-const input = 'h-10 w-full rounded-lg border border-line2 bg-page px-3 text-base text-ink placeholder:text-dim focus:border-accent focus:outline-none sm:text-sm';
+const input = 'h-10 w-full rounded-lg border border-line2 bg-page/70 px-3 text-base text-ink placeholder:text-dim focus:border-accent focus:outline-none sm:text-sm';
 const label = 'mb-1 block text-[12px] font-medium text-muted';
 
 const toRows = (p: Prizes | null): Row[] => (p?.rows ?? []).map((r) => ({ id: r.id, from: String(r.from), to: String(r.to), amount: r.amount.toLocaleString('en-US'), teams: [...r.teams] }));
@@ -88,8 +88,10 @@ export default function PrizesAdmin({ tournaments, tournamentId, teams, initial,
   const option = (t: TeamOption) => <option key={t.id} value={t.id} disabled={taken.has(t.id)}>{t.name}{t.group ? ` · ${t.group}` : ''}{taken.has(t.id) ? ' (has a place)' : ''}</option>;
 
   return (
-    <main className="mx-auto max-w-4xl px-4 pb-32 pt-6 sm:px-6 sm:pt-10">
-      <AdminHeader title="Prizes" text="What each place wins, and who finished there." current="/admin/prizes" />
+    <>
+    <AdminBar current="/admin/prizes" />
+    <main className="mx-auto max-w-4xl px-4 pb-32 pt-8 sm:px-6 sm:pt-12">
+      <AdminHeader title="Prizes" text="What each place wins, and who finished there." />
 
       {storage === 'missing' && <p className="mt-5 flex gap-2 rounded-lg border border-live/40 bg-live/10 px-3 py-2.5 text-sm"><TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-live" /> No database is set up, so nothing can be saved. On Vercel, open this project’s Storage tab and add Upstash for Redis.</p>}
       {storage === 'file' && <p className="mt-5 rounded-lg border border-line bg-panel px-3 py-2.5 text-[13px] text-muted">Running on this computer without the database, so prizes are saved in <code className="font-mono">.data/prizes.json</code>.</p>}
@@ -171,7 +173,7 @@ export default function PrizesAdmin({ tournaments, tournamentId, teams, initial,
         </>
       )}
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-page/95 backdrop-blur">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-page/70 backdrop-blur-xl">
         <div className="mx-auto flex max-w-4xl items-center gap-3 px-4 py-3 sm:px-6">
           <div className="min-w-0 flex-1">
             <p role={(note && !note.ok) || (!check.ok && dirty) ? 'alert' : 'status'} className={`text-[13px] ${note ? (note.ok ? 'text-win' : 'text-live') : !check.ok && dirty ? 'text-live' : 'text-muted'}`}>
@@ -185,5 +187,6 @@ export default function PrizesAdmin({ tournaments, tournamentId, teams, initial,
         </div>
       </div>
     </main>
+    </>
   );
 }
