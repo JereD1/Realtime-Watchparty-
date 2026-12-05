@@ -18,7 +18,7 @@ export default async function WatchPage() {
 
   return (
     <main className="mx-auto max-w-7xl px-4 pb-10 pt-5 sm:px-6 sm:pt-8">
-      <StreamGrid initial={streams} />
+      <StreamGrid initial={streams} live={sorted.filter((m) => m.status === 'live')} />
 
       <div className="mt-12">
         <Upcoming

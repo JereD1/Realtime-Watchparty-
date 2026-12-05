@@ -118,3 +118,35 @@ export function fitTiles(n: number, w: number, h: number, gap = 8, bar = 0): { c
   }
   return best;
 }
+
+export type MainFit = { beside: boolean; main: number; side: number; cols: number };
+
+/**
+ * One main stream with the others small, all inside w x h: the others in a
+ * column beside it (wide screens) or in a row under it (tall ones), whichever
+ * leaves the main stream bigger. main and side are tile widths; cols is how
+ * many small tiles sit side by side when they're under it.
+ */
+export function fitMain(others: number, w: number, h: number, gap = 8, bar = 0): MainFit {
+  const none = { beside: true, main: 0, side: 0, cols: 1 };
+  if (w <= 0 || h <= 0) return none;
+  if (others < 1) return { ...none, main: fitTiles(1, w, h, gap, bar).width };
+  const r = 9 / 16;
+
+  // Beside: as wide a column as the stacked tiles allow in the height, within reason
+  const fitsHeight = ((h - gap * (others - 1)) / others - bar) / r;
+  const side = Math.floor(Math.max(120, Math.min(340, Math.max(160, w * 0.22), fitsHeight)));
+  const beside = { beside: true, main: Math.floor(Math.min(w - side - gap, (h - bar) / r)), side, cols: 1 };
+
+  // Under: the main stream as wide as the row of small ones under it
+  const cols = Math.min(others, w < 640 ? 2 : 4);
+  const rows = Math.ceil(others / cols);
+  // Height for a main width m: m*r + bar + gap + rows * (smallWidth*r + bar) + (rows - 1) * gap,
+  // where smallWidth = (m - gap * (cols - 1)) / cols
+  const fixed = bar + gap + rows * bar + (rows - 1) * gap - (rows * r * gap * (cols - 1)) / cols;
+  const m = Math.floor(Math.min(w, (h - fixed) / (r * (1 + rows / cols))));
+  const small = Math.floor((m - gap * (cols - 1)) / cols);
+  const under = { beside: false, main: small * cols + gap * (cols - 1), side: small, cols };
+
+  return under.main > beside.main && small >= 100 ? under : beside;
+}

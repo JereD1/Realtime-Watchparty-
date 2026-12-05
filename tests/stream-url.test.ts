@@ -82,6 +82,26 @@ describe("filling the screen", () => {
     // A 38px bar under the video leaves less height for it
     expect(fitTiles(1, 844, 390, 8, 38).width).toBe(625);
   });
+
+  it("keeps the other streams in view beside or under a main one", async () => {
+    const { fitMain } = await import("@/lib/stream-url");
+    const tall = (w: number) => (w * 9) / 16 + 38;
+    // A wide screen: the others in a column beside the main stream, all inside the screen
+    const wide = fitMain(2, 1920, 1040, 8, 38);
+    expect(wide.beside).toBe(true);
+    expect(wide.main + 8 + wide.side).toBeLessThanOrEqual(1920);
+    expect(tall(wide.main)).toBeLessThanOrEqual(1040);
+    expect(2 * tall(wide.side) + 8).toBeLessThanOrEqual(1040);
+    expect(wide.main).toBeGreaterThan(wide.side * 3);
+    // A phone held upright: the others in a row under it, and everything fits the height
+    const phone = fitMain(2, 390, 780, 8, 38);
+    expect(phone.beside).toBe(false);
+    expect(phone.cols).toBe(2);
+    expect(phone.main).toBeLessThanOrEqual(390);
+    expect(tall(phone.main) + 8 + tall(phone.side)).toBeLessThanOrEqual(780);
+    // Nothing else on: the main stream alone, as big as it fits
+    expect(fitMain(0, 844, 390, 8, 38).main).toBe(625);
+  });
 });
 
 describe("player sound", () => {

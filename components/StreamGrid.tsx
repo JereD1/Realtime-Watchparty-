@@ -10,7 +10,9 @@
 // player shows up in the bar too.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ExternalLink, Expand, Headphones, LayoutGrid, Maximize2, MessageSquare, Minimize2, PictureInPicture2, Volume2, VolumeX, X } from 'lucide-react';
-import { chatUrl, columnsFor, fitTiles, playerUrl, watchUrl, type Stream } from '@/lib/stream-url';
+import { chatUrl, columnsFor, fitMain, fitTiles, playerUrl, watchUrl, type MainFit, type Stream } from '@/lib/stream-url';
+import type { Match } from '@/lib/realtime';
+import { Logo, Status } from './bits';
 import { afterMute, audioCommands, PLAYER_ORIGIN, readAudio, shouldJumpToLive, youtubeListening, youtubeToLive, type Audio, type LiveTrack } from '@/lib/player-audio';
 
 const REFRESH_MS = 60_000;
@@ -109,6 +111,34 @@ function MutedNote({ streams, blocked, onDismiss, className }: { streams: Stream
   );
 }
 
+// The live matches, under the streams when they fill the screen. Not links:
+// leaving the page would stop the streams.
+function LiveNow({ matches }: { matches: Match[] }) {
+  return (
+    <section aria-label="Live matches" className="no-scrollbar flex gap-2 overflow-x-auto [&>*:first-child]:ml-auto [&>*:last-child]:mr-auto">
+      {matches.map((m) => {
+        const s1 = m.series_score_team1 ?? 0, s2 = m.series_score_team2 ?? 0;
+        const meta = [m.round, m.series_type?.toUpperCase()].filter(Boolean).join(' · ');
+        return (
+          <div key={m._id} className="flex shrink-0 items-center gap-3 rounded-md border border-white/10 bg-[#0d0d12] py-2 pl-3 pr-4">
+            <Status status="live" />
+            <span className="flex min-w-0 items-center gap-2">
+              <Logo team={m.team1} size={24} />
+              <span className={`max-w-[10rem] truncate text-sm font-semibold ${s1 < s2 ? 'text-white/60' : ''}`}>{m.team1?.name ?? 'TBD'}</span>
+            </span>
+            <span className="font-mono text-lg font-bold tabular-nums">{s1}<span className="mx-1.5 text-white/40">-</span>{s2}</span>
+            <span className="flex min-w-0 items-center gap-2">
+              <span className={`max-w-[10rem] truncate text-sm font-semibold ${s2 < s1 ? 'text-white/60' : ''}`}>{m.team2?.name ?? 'TBD'}</span>
+              <Logo team={m.team2} size={24} />
+            </span>
+            {meta && <span className="hidden whitespace-nowrap text-[12px] text-white/50 md:inline">{meta}</span>}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
 // The sound controls, in their own place: a bar under the grid, or a panel over
 // the streams when they fill the screen
 function Sound({ streams, audio, floating, blocked, onChange, onOnly, onMuteAll, onDismiss, onClose }: SoundProps) {
@@ -174,7 +204,7 @@ function Sound({ streams, audio, floating, blocked, onChange, onOnly, onMuteAll,
   );
 }
 
-export default function StreamGrid({ initial }: { initial: Stream[] }) {
+export default function StreamGrid({ initial, live = [] }: { initial: Stream[]; live?: Match[] }) {
   const [streams, setStreams] = useState(initial);
   const [host, setHost] = useState('');
   const [origin, setOrigin] = useState('');
@@ -185,11 +215,13 @@ export default function StreamGrid({ initial }: { initial: Stream[] }) {
   const [soundOpen, setSoundOpen] = useState(false);
   const [audio, setAudio] = useState<Record<string, Audio>>({});
   const [fit, setFit] = useState({ cols: 1, width: 0 });
+  const [mainFit, setMainFit] = useState<MainFit | null>(null);
   const [touch, setTouch] = useState(false);
 
   const section = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLDivElement>(null);
+  const liveBar = useRef<HTMLDivElement>(null);
   const frames = useRef(new Map<string, HTMLIFrameElement>());
   const streamsNow = useRef(streams);
   streamsNow.current = streams;
@@ -443,19 +475,25 @@ export default function StreamGrid({ initial }: { initial: Stream[] }) {
   const chatting = shown.find((s) => s.id === chat) ?? null;
   const chatSrc = chatting && host ? chatUrl(chatting.source, host) : null;
   const filling = !!mode;
-  // Filling the screen with a main stream: that one alone (the others keep playing, out of sight)
-  const visible = filling && big ? 1 : shown.length;
+  // Filling the screen with a main stream: it big, the others small beside or under it
+  const withMain = filling && !!big && rest.length > 0;
 
   // The biggest tiles that fit the screen
   useEffect(() => {
     const el = area.current;
     if (!filling || !el) return;
-    const measure = () => setFit(fitTiles(visible, el.clientWidth, el.clientHeight, GAP, BAR));
+    const measure = () => {
+      // The live matches under the streams take their share of the height
+      const under = liveBar.current?.offsetHeight ? liveBar.current.offsetHeight + GAP : 0;
+      const h = el.clientHeight - under;
+      if (withMain) setMainFit(fitMain(rest.length, el.clientWidth, h, GAP, BAR));
+      else setFit(fitTiles(shown.length, el.clientWidth, h, GAP, BAR));
+    };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [filling, visible, chatSrc]);
+  }, [filling, withMain, rest.length, shown.length, chatSrc, live.length]);
 
   if (!streams.length) {
     return (
@@ -471,7 +509,7 @@ export default function StreamGrid({ initial }: { initial: Stream[] }) {
     const isBig = big?.id === s.id;
     const a = audio[s.id] ?? START;
     let cls = '';
-    if (filling) cls = big && !isBig ? 'hidden' : '';
+    if (withMain) cls = isBig ? `order-first self-start ${mainFit?.beside === false ? '[grid-column:1/-1]' : '[grid-row:1/-1]'}` : mainFit?.beside === false ? '' : '[grid-column:2]';
     else if (big) cls = isBig ? 'order-first col-span-2 sm:col-span-3 xl:col-span-1 xl:[grid-row:span_var(--rows)]' : 'self-start';
     return (
       <Tile key={s.id} s={s} host={host} origin={origin} big={isBig} chatting={chat === s.id} filling={filling} sound={!a.muted && a.volume > 0} className={cls}
@@ -484,12 +522,23 @@ export default function StreamGrid({ initial }: { initial: Stream[] }) {
   });
 
   const gridClass = filling
-    ? 'grid h-full content-center justify-center gap-2'
+    ? 'grid shrink-0 content-center justify-center gap-2'
     : big
       ? 'grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-[minmax(0,1fr)_260px]'
       : `grid gap-2 ${COLS[columnsFor(rest.length)]}`;
+  // With a main stream beside the others: one row per small tile, and a last row
+  // for whatever height the main one has past them, so the column starts at its top
+  const tall = (w: number) => (w * 9) / 16 + BAR;
+  const mainStyle = (f: MainFit): React.CSSProperties => {
+    if (!f.beside) return { gridTemplateColumns: `repeat(${f.cols}, ${f.side}px)` };
+    const extra = tall(f.main) - (rest.length * tall(f.side) + (rest.length - 1) * GAP) - GAP;
+    return {
+      gridTemplateColumns: `${f.main}px ${f.side}px`,
+      gridTemplateRows: `repeat(${rest.length}, ${tall(f.side)}px)${extra > 0 ? ` ${extra}px` : ''}`,
+    };
+  };
   const gridStyle = (filling
-    ? { gridTemplateColumns: `repeat(${fit.cols}, ${fit.width}px)` }
+    ? withMain && mainFit ? mainStyle(mainFit) : { gridTemplateColumns: `repeat(${fit.cols}, ${fit.width}px)` }
     : big ? { '--rows': Math.max(1, rest.length) } : undefined) as React.CSSProperties | undefined;
 
   const railBtn = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent';
@@ -537,12 +586,14 @@ export default function StreamGrid({ initial }: { initial: Stream[] }) {
         ) : null}
 
         <div className={`flex min-h-0 min-w-0 flex-1 gap-2 ${filling ? 'flex-col p-1.5 sm:flex-row landscape:pl-0' : `flex-col ${chatSrc ? 'lg:flex-row' : ''}`}`}>
-          <div ref={area} className="min-h-0 min-w-0 flex-1">
+          {/* Filling the screen: the streams and the live matches under them, centred together */}
+          <div ref={area} className={`min-h-0 min-w-0 flex-1 ${filling ? 'flex flex-col justify-center gap-2' : ''}`}>
             {!shown.length ? (
               <p className="rounded-card border border-dashed border-line2 px-4 py-14 text-center text-sm text-muted">You&apos;ve switched every stream off. Tap one above to bring it back.</p>
             ) : (
               <div className={gridClass} style={gridStyle}>{tiles}</div>
             )}
+            {filling && live.length > 0 && <div ref={liveBar} className="shrink-0 [@media(max-height:560px)]:hidden"><LiveNow matches={live} /></div>}
           </div>
           {chatSrc && chatting && (
             <aside className={`flex shrink-0 flex-col overflow-hidden rounded-card border border-line bg-panel text-ink ${filling ? 'h-[45%] w-full sm:h-auto sm:w-[300px]' : 'h-[420px] w-full lg:h-auto lg:min-h-[420px] lg:w-[340px]'}`}>
