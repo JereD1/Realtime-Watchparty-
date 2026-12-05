@@ -5,6 +5,8 @@ import { ArrowLeft } from 'lucide-react';
 import { Empty, Logo, Status } from '@/components/bits';
 import LocalTime from '@/components/LocalTime';
 import { getMaps, getMatches, getPlayers, getStats, type Match } from '@/lib/realtime';
+import { share } from '@/lib/share';
+import { meta } from '@/lib/og';
 
 export const revalidate = 30;
 
@@ -16,7 +18,16 @@ async function find(id: string): Promise<Match | null> {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const m = await find((await params).id);
-  return { title: m ? `${m.team1?.name} vs ${m.team2?.name}` : 'Match' };
+  if (!m) return { title: 'Match' };
+  const a = m.team1?.name ?? 'TBD', b = m.team2?.name ?? 'TBD';
+  const s1 = m.series_score_team1 ?? 0, s2 = m.series_score_team2 ?? 0;
+  const where = [meta(m), m.tournament?.name].filter(Boolean).join(' at ');
+  const at = m.match_date ? new Date(m.match_date) : null;
+  const time = at && !Number.isNaN(+at) ? `${at.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })}, ${at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })} UTC` : null;
+  const now = m.status === 'live' ? `Live now: ${a} ${s1}–${s2} ${b}.`
+    : m.status === 'completed' ? (s1 === s2 ? `${a} ${s1}–${s2} ${b}.` : `${s1 > s2 ? a : b} beat ${s1 > s2 ? b : a} ${Math.max(s1, s2)}–${Math.min(s1, s2)}.`)
+    : `${a} vs ${b}${time ? `, ${time}` : ''}.`;
+  return share(`${a} vs ${b}`, `${now}${where ? ` ${where}.` : ''} Scores, maps and player stats on Watch Party.`, `/matches/${m._id}`);
 }
 
 export default async function MatchPage({ params }: Props) {

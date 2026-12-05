@@ -12,6 +12,8 @@ import { leaders, standings, type Row } from '@/lib/tables';
 import { participants } from '@/lib/participants';
 import { money, placeShort, placesOf, total } from '@/lib/prize-rules';
 import { getPrizes } from '@/lib/prizes';
+import { clip, share } from '@/lib/share';
+import { dates, prize } from '@/lib/og';
 
 export const revalidate = 30;
 
@@ -20,8 +22,12 @@ const TABS = [['matches', 'Matches'], ['teams', 'Teams'], ['groups', 'Groups'], 
 type Tab = (typeof TABS)[number][0];
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const t = await getTournament((await params).id);
-  return { title: t?.name ?? 'Tournament' };
+  const id = (await params).id;
+  const t = await getTournament(id);
+  if (!t) return { title: 'Tournament' };
+  const when = [t.status === 'live' ? 'Live now' : null, dates(t), prize(t.prize_pool)].filter(Boolean).join(', ');
+  const about = t.bio ? clip(t.bio, 120) : `Schedule, groups, bracket, stats and prizes for ${t.name}.`;
+  return share(t.name, when ? `${when}. ${about}` : about, `/tournaments/${id}`);
 }
 
 function Table({ title, rows, teams }: { title: string; rows: Row[]; teams: Map<string, Team> }) {

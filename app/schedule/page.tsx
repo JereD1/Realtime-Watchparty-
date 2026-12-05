@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
+import { SITE_IMAGE, share } from '@/lib/share';
 import Link from 'next/link';
 import { Empty, MatchRow, Unreachable } from '@/components/bits';
 import LocalTime from '@/components/LocalTime';
 import Upcoming from '@/components/Upcoming';
 import { getMatches, getTournaments, order, type Match } from '@/lib/realtime';
 
-export const metadata: Metadata = { title: 'Schedule' };
+export const metadata: Metadata = share('Schedule', 'Every match, when it starts in your time, and the results so far.', '/schedule', undefined, SITE_IMAGE);
 export const revalidate = 30;
 
 type Props = { searchParams: Promise<{ t?: string; show?: string }> };

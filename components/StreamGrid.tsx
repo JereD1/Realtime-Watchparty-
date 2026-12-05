@@ -721,7 +721,8 @@ export default function StreamGrid({ initial, live = [], liveMaps = {}, side, ar
     else if (big) cls = isBig ? 'order-first col-span-2 sm:col-span-3 xl:col-span-1 xl:[grid-row:span_var(--rows)]' : 'self-start';
     return (
       <Tile key={s.id} s={s} host={host} origin={origin} big={isBig} chatting={chat === s.id} filling={filling} sound={!a.muted && a.volume > 0} className={cls} fixed={theaterView && isMain}
-        onFocus={() => setFocus(isBig ? null : s.id)}
+        // Making a stream the main one turns its sound on (and the others' off), from the tap itself
+        onFocus={() => { if (isBig) setFocus(null); else { setFocus(s.id); only(s.id); } }}
         onChat={chatUrl(s.source, 'x') ? () => setChat(chat === s.id ? null : s.id) : null}
         onExpand={() => enter(s.id)}
         frame={(el) => { if (el) frames.current.set(s.id, el); else frames.current.delete(s.id); }}

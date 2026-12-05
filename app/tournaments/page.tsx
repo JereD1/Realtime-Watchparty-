@@ -1,9 +1,10 @@
 import type { Metadata } from 'next';
+import { SITE_IMAGE, share } from '@/lib/share';
 import Link from 'next/link';
 import { Empty } from '@/components/bits';
 import { getTournaments } from '@/lib/realtime';
 
-export const metadata: Metadata = { title: 'Tournaments' };
+export const metadata: Metadata = share('Tournaments', 'The tournaments on Watch Party, with their schedules, groups, brackets, stats and prizes.', '/tournaments', undefined, SITE_IMAGE);
 export const revalidate = 60;
 
 const when = (d?: string | null) => (d ? new Date(`${d.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : null);

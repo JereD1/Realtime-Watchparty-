@@ -4,14 +4,21 @@ import Nav from "@/components/Nav";
 import LiveUpdates from "@/components/LiveUpdates";
 import Backdrop from "@/components/Backdrop";
 import { getTournaments, realtimeVersion } from "@/lib/realtime";
+import { SITE_NAME, SITE_URL } from "@/lib/share";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
+const DESCRIPTION = "Watch the streams together, with the schedule, groups, brackets and match stats.";
+
 export const metadata: Metadata = {
-  title: { default: "Watch Party", template: "%s | Watch Party" },
-  description: "Watch the streams together, with the schedule, groups, brackets and match stats.",
+  metadataBase: new URL(SITE_URL),
+  applicationName: SITE_NAME,
+  title: { default: SITE_NAME, template: "%s | Watch Party" },
+  description: DESCRIPTION,
+  openGraph: { type: "website", siteName: SITE_NAME, locale: "en_US", title: SITE_NAME, description: DESCRIPTION },
+  twitter: { card: "summary_large_image", title: SITE_NAME, description: DESCRIPTION },
 };
 
 export const viewport: Viewport = { themeColor: "#09090c" };

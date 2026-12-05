@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import StreamGrid from '@/components/StreamGrid';
@@ -7,8 +8,21 @@ import { watchPanels } from '@/components/WatchPanels';
 import { Empty, MatchRow } from '@/components/bits';
 import { getMaps, getMatches, getTournaments, order, type MatchMap } from '@/lib/realtime';
 import { liveStreams } from '@/lib/streams';
+import { share } from '@/lib/share';
 
 export const revalidate = 30;
+
+export async function generateMetadata(): Promise<Metadata> {
+  const [matches, tournaments] = await Promise.all([getMatches().catch(() => []), getTournaments().catch(() => [])]);
+  const live = order(matches.filter((m) => m.status === 'live'));
+  const t = tournaments.find((x) => x.status === 'live') ?? tournaments[0];
+  const title = t ? `Watch Party: ${t.name}` : 'Watch Party';
+  const score = live.map((m) => `${m.team1?.name ?? 'TBD'} ${m.series_score_team1 ?? 0}–${m.series_score_team2 ?? 0} ${m.team2?.name ?? 'TBD'}`).join(', ');
+  const description = live.length
+    ? `Live now: ${score}. Watch the streams together, with the schedule, brackets and stats.`
+    : `Watch the streams together, with the schedule, brackets, stats and prizes${t ? ` for ${t.name}` : ''}.`;
+  return { ...share(title, description, '/', title), title: { absolute: title } };
+}
 
 export default async function WatchPage() {
   const [streams, matches, tournaments] = await Promise.all([liveStreams().catch(() => []), getMatches(), getTournaments()]);
