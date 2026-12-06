@@ -116,8 +116,17 @@ export default function BracketView({ bracket, teams, matches }: { bracket: Brac
     const m = s.match_id ? matchOf.get(s.match_id) : undefined;
     const played = m && (m.status === 'completed' || m.status === 'live');
     const winner = m?.winner_team_id || s.winner_id;
-    const line = (tid: string | null | undefined, fallback: Match['team1'] | undefined, score: number | undefined) => {
+    // The bracket may list the two teams the other way round from the match,
+    // so each score goes with its team, not with its place
+    const scoreOf = (team: Match['team1'] | undefined, place: 1 | 2) => {
+      if (!m) return undefined;
+      if (team?._id && team._id === m.team1?._id) return m.series_score_team1;
+      if (team?._id && team._id === m.team2?._id) return m.series_score_team2;
+      return place === 1 ? m.series_score_team1 : m.series_score_team2;
+    };
+    const line = (tid: string | null | undefined, fallback: Match['team1'] | undefined, place: 1 | 2) => {
       const team = (tid ? teamOf.get(tid) : undefined) ?? fallback;
+      const score = scoreOf(team, place);
       const won = !!team?._id && winner === team._id;
       return (
         <span className={`flex items-center gap-2 px-3 py-2 ${won ? 'text-ink' : winner ? 'text-muted' : 'text-ink'}`}>
@@ -129,9 +138,9 @@ export default function BracketView({ bracket, teams, matches }: { bracket: Brac
     };
     const box = (
       <span className={`block overflow-hidden rounded-lg border bg-panel ${m?.status === 'live' ? 'border-live/50' : 'border-line'}`}>
-        {line(s.team1_id, m?.team1, m?.series_score_team1)}
+        {line(s.team1_id, m?.team1, 1)}
         <span className="block border-t border-line" />
-        {line(s.team2_id, m?.team2, m?.series_score_team2)}
+        {line(s.team2_id, m?.team2, 2)}
       </span>
     );
     const keep = (el: HTMLElement | null) => { if (el) cards.current.set(s.id, el); else cards.current.delete(s.id); };
