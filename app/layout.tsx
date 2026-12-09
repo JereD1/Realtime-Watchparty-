@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import Nav from "@/components/Nav";
 import LiveUpdates from "@/components/LiveUpdates";
 import Backdrop from "@/components/Backdrop";
+import PageViews from "@/components/PageViews";
 import { getTournaments, realtimeVersion } from "@/lib/realtime";
 import { SITE_NAME, SITE_URL } from "@/lib/share";
 import "./globals.css";
@@ -41,6 +42,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <Backdrop src={art} />
         <Nav />
         <LiveUpdates shown={version} />
+        <PageViews />
         {children}
         <footer className="mt-24 border-t border-line">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-[13px] text-dim sm:px-6 lg:[html[data-theater]_&]:max-w-[1760px]">
