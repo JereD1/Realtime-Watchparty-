@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Empty, Logo, MatchRow } from '@/components/bits';
+import { Empty, Logo } from '@/components/bits';
 import LocalTime from '@/components/LocalTime';
 import BracketView from '@/components/BracketView';
 import PrizeTable from '@/components/PrizeTable';
 import TeamsGrid from '@/components/TeamsGrid';
 import Leaders from '@/components/Leaders';
+import MatchSearch from '@/components/MatchSearch';
 import { getBrackets, getMaps, getMatches, getPlayers, getStats, getTables, getTeams, getTournament, order, type Team } from '@/lib/realtime';
 import { leaders, standings, type Row } from '@/lib/tables';
 import { participants } from '@/lib/participants';
@@ -17,7 +18,7 @@ import { dates, prize } from '@/lib/og';
 
 export const revalidate = 30;
 
-type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; sort?: string }> };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; sort?: string; team?: string }> };
 const TABS = [['matches', 'Matches'], ['teams', 'Teams'], ['groups', 'Groups'], ['bracket', 'Bracket'], ['stats', 'Stats'], ['prizes', 'Prizes']] as const;
 type Tab = (typeof TABS)[number][0];
 
@@ -61,7 +62,7 @@ function Table({ title, rows, teams }: { title: string; rows: Row[]; teams: Map<
 }
 
 export default async function TournamentPage({ params, searchParams }: Props) {
-  const [{ id }, { tab: rawTab, sort }] = await Promise.all([params, searchParams]);
+  const [{ id }, { tab: rawTab, sort, team }] = await Promise.all([params, searchParams]);
   const t = await getTournament(id);
   if (!t) notFound();
   const tab: Tab = (TABS.some(([k]) => k === rawTab) ? rawTab : 'matches') as Tab;
@@ -72,7 +73,7 @@ export default async function TournamentPage({ params, searchParams }: Props) {
 
   let body: React.ReactNode = null;
   if (tab === 'matches') {
-    body = matches.length ? <div className="space-y-2">{matches.map((m) => <MatchRow key={m._id} m={m} />)}</div> : <Empty title="No matches yet" />;
+    body = <MatchSearch matches={matches} initial={team?.slice(0, 60) ?? ''} />;
   } else if (tab === 'teams') {
     const players = await getPlayers();
     const placed = placesOf(prizes);
