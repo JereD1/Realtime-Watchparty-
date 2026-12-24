@@ -12,13 +12,13 @@ export default function PrizeTable({ prizes, teams }: { prizes: Prizes; teams: M
   return (
     <section className="mx-auto max-w-3xl">
       <div className="rounded-card border border-accent/30 bg-gradient-to-br from-accent/20 via-panel to-panel px-5 py-6 text-center sm:px-8 sm:py-8">
-        <p className="text-[12px] font-semibold uppercase tracking-[0.2em] text-accent">Prize breakdown</p>
+        <p className="text-[15px] font-semibold text-accent">Prize breakdown</p>
         <p className="mt-2 font-mono text-4xl font-bold tabular-nums tracking-tight text-accent sm:text-5xl">{money(sum, prizes.currency)}</p>
-        <p className="mt-1 text-sm text-muted">in total, across {prizes.rows.reduce((n, r) => n + spots(r), 0)} places</p>
+        <p className="mt-1 text-[15px] text-muted">in total, across {prizes.rows.reduce((n, r) => n + spots(r), 0)} places</p>
       </div>
 
       <div className="mt-4 overflow-hidden rounded-card border border-line bg-panel">
-        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] border-b border-line px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.15em] text-dim sm:grid-cols-[minmax(0,0.9fr)_minmax(0,0.8fr)_minmax(0,1.3fr)]">
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] border-b border-line px-4 py-2.5 text-[13px] font-medium text-muted sm:grid-cols-[minmax(0,0.9fr)_minmax(0,0.8fr)_minmax(0,1.3fr)]">
           <span>Placement</span>
           <span className="text-right sm:text-left">Awarded (per team)</span>
           <span className="hidden sm:block">Team</span>
@@ -33,9 +33,9 @@ export default function PrizeTable({ prizes, teams }: { prizes: Prizes; teams: M
                 <span className="col-span-2 flex flex-wrap gap-x-4 gap-y-1.5 sm:col-span-1">
                   {r.teams.map((id) => {
                     const team = teams.get(id);
-                    return <span key={id} className="flex min-w-0 items-center gap-2"><Logo team={team} size={22} /><span className="truncate text-sm font-semibold">{team?.name ?? 'Team'}</span></span>;
+                    return <span key={id} className="flex min-w-0 items-center gap-2"><Logo team={team} size={22} /><span className="min-w-0 break-words text-[15px] font-semibold leading-tight">{team?.name ?? 'Team'}</span></span>;
                   })}
-                  {open > 0 && <span className="text-[13px] text-dim">{r.teams.length ? `+${open} to be decided` : 'To be decided'}</span>}
+                  {open > 0 && <span className="text-sm text-dim">{r.teams.length ? `+${open} to be decided` : 'To be decided'}</span>}
                 </span>
               </li>
             );

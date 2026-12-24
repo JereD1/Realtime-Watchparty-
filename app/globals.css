@@ -10,7 +10,7 @@
   --line2: 56 56 70;
   --ink: 240 240 245;
   --muted: 160 160 175;
-  --dim: 110 110 125;
+  --dim: 134 134 150;
   --accent: 244 181 34; /* yellow: Watch Party */
   --accent-ink: 20 16 4; /* text on yellow */
   --live: 239 54 54;    /* anything live */
@@ -20,6 +20,8 @@
 
 @layer base {
   html { background: rgb(var(--page)); }
+  /* Headings break into even lines, never one word left alone */
+  h1, h2, h3 { text-wrap: balance; }
   ::selection { background: rgb(var(--accent) / 0.35); }
 }
 

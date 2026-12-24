@@ -42,7 +42,7 @@ type Mode = false | 'button' | 'sideways';
 const isApple = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 const Badge = ({ s }: { s: Stream }) => (
-  <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${s.source.platform === 'twitch' ? 'bg-[#9146ff] text-white' : 'bg-[#ff0033] text-white'}`}>
+  <span className={`rounded px-1.5 py-0.5 text-[13px] font-semibold leading-4 ${s.source.platform === 'twitch' ? 'bg-[#9146ff] text-white' : 'bg-[#ff0033] text-white'}`}>
     {s.source.platform === 'twitch' ? 'Twitch' : 'YouTube'}
   </span>
 );
@@ -60,7 +60,7 @@ type TileProps = {
 function Tile({ s, host, origin, big, chatting, filling, sound, className = '', fixed, onFocus, onChat, onExpand, frame, onLoad }: TileProps) {
   // The stream's buttons sit on a bar under the video, never on it, so they can't
   // cover the player's own controls (on phones its mute button is at the top)
-  const cap = `flex h-8 w-8 items-center justify-center rounded-md transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${filling ? 'text-white/70 hover:bg-white/10 hover:text-white' : 'text-muted hover:bg-panel2 hover:text-ink'}`;
+  const cap = `flex ${filling ? 'h-8 w-8' : 'h-10 w-10 sm:h-9 sm:w-9'} items-center justify-center rounded-md transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${filling ? 'text-white/70 hover:bg-white/10 hover:text-white' : 'text-muted hover:bg-panel2 hover:text-ink'}`;
   return (
     <div className={`stream-tile flex w-full flex-col overflow-hidden border ${filling ? 'rounded-md bg-black/55' : 'rounded-card bg-panel'} ${chatting ? 'border-accent' : filling ? 'border-white/10' : 'border-line'} ${className}`}>
       <div className="relative aspect-video w-full bg-black">
@@ -73,9 +73,10 @@ function Tile({ s, host, origin, big, chatting, filling, sound, className = '', 
           />
         )}
       </div>
-      <div className={`flex shrink-0 items-center gap-2 pl-2.5 pr-1 ${filling ? 'h-9 text-white' : 'h-10'}`}>
-        <Badge s={s} />
-        <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{s.title}</span>
+      <div className={`flex shrink-0 items-center gap-2 pl-2.5 pr-1 ${filling ? 'h-9 text-white' : 'h-11'}`}>
+        {/* On a phone a dot in the platform's colour, so the stream's name has the room */}
+        {filling ? <Badge s={s} /> : <><span className={`ml-1 h-2 w-2 shrink-0 rounded-full sm:hidden ${dot(s)}`} aria-hidden /><span className="hidden sm:flex"><Badge s={s} /></span></>}
+        <span className="min-w-0 flex-1 truncate text-sm font-semibold">{s.title}</span>
         {sound && <Volume2 className="h-3.5 w-3.5 shrink-0 text-accent" aria-label="Sound on" />}
         <span className="flex shrink-0 gap-0.5">
           {!fixed && (
@@ -188,7 +189,7 @@ function LiveNow({ matches, maps, stacked }: { matches: Match[]; maps: Record<st
             <>
               <span className="flex items-center gap-2 bg-white/[0.06] px-3 py-1.5">
                 <Status status="live" />
-                {meta && <span className="ml-auto truncate text-[12px] font-medium text-white/55">{meta}</span>}
+                {meta && <span className="ml-auto truncate text-[13px] font-medium text-white/60">{meta}</span>}
                 {all.length > 0 && <ChevronDown className={`h-4 w-4 shrink-0 text-white/60 transition-transform ${meta ? '' : 'ml-auto'} ${isOpen ? 'rotate-180' : ''}`} />}
               </span>
               <span className="block py-1">
@@ -215,10 +216,10 @@ function LiveNow({ matches, maps, stacked }: { matches: Match[]; maps: Record<st
                     const mode = mm.game_mode ? MODE_SHORT[mm.game_mode.toLowerCase()] ?? mm.game_mode : null;
                     return (
                       <li key={mm._id} className={`grid grid-cols-[1.25rem_minmax(0,1fr)_auto_1.25rem] items-center gap-2 rounded-md px-2 py-1.5 ${now ? 'bg-live/[0.14]' : ''} ${!played && !now ? 'text-white/35' : ''}`}>
-                        <span className={`font-mono text-[12px] ${now ? 'text-live' : 'text-white/40'}`}>{mm.map_number}</span>
+                        <span className={`font-mono text-[13px] ${now ? 'text-live' : 'text-white/55'}`}>{mm.map_number}</span>
                         <span className="truncate">
                           <span className="font-semibold">{mm.map_name ?? mode ?? 'Map'}</span>
-                          {mm.map_name && mode && <span className="ml-1.5 text-[12px] text-white/45">{mode}</span>}
+                          {mm.map_name && mode && <span className="ml-1.5 text-[13px] text-white/60">{mode}</span>}
                         </span>
                         <span className="font-mono font-semibold tabular-nums">
                           {played || now ? (
@@ -250,7 +251,7 @@ function LiveNow({ matches, maps, stacked }: { matches: Match[]; maps: Record<st
                 <span className={name(s1 < s2)}>{m.team1?.name ?? 'TBD'}</span>
               </span>
               <span className="font-mono text-2xl font-bold tabular-nums text-accent [text-shadow:0_0_20px_rgb(var(--accent)/0.4)]">
-                <span className={s1 < s2 ? 'text-accent/50' : ''}>{s1}</span><span className="mx-2 text-white/35">–</span><span className={s2 < s1 ? 'text-accent/50' : ''}>{s2}</span>
+                <span className={s1 < s2 ? 'text-accent/70' : ''}>{s1}</span><span className="mx-2 text-white/35">–</span><span className={s2 < s1 ? 'text-accent/70' : ''}>{s2}</span>
               </span>
               <span className="flex min-w-0 items-center gap-2.5">
                 <span className={name(s2 < s1)}>{m.team2?.name ?? 'TBD'}</span>
@@ -305,7 +306,7 @@ function Sound({ streams, audio, floating, blocked, onChange, onOnly, onMuteAll,
       <div role="dialog" aria-label="Sound" className="absolute left-2 top-14 z-20 max-h-[calc(100%-4rem)] w-[min(360px,calc(100%-1rem))] overflow-y-auto rounded-xl border border-white/10 bg-black/85 p-2 text-white backdrop-blur landscape:left-14 landscape:top-2 landscape:max-h-[calc(100%-1rem)]">
         <div className="mb-2 flex items-center gap-2 px-1">
           <p className="flex-1 text-[13px] font-semibold">Sound</p>
-          {many && anyOn && <button type="button" onClick={onMuteAll} className="rounded-md px-2 py-1 text-[12px] font-medium text-white/70 hover:bg-white/10 hover:text-white">Mute all</button>}
+          {many && anyOn && <button type="button" onClick={onMuteAll} className="rounded-md px-2 py-1 text-[13px] font-medium text-white/70 hover:bg-white/10 hover:text-white">Mute all</button>}
           {onClose && <button type="button" onClick={onClose} aria-label="Close sound" className="rounded-md p-1.5 text-white/70 hover:bg-white/10 hover:text-white"><X className="h-4 w-4" /></button>}
         </div>
         <MutedNote streams={streams} blocked={blocked} onDismiss={onDismiss} className="mb-2" />
@@ -318,7 +319,7 @@ function Sound({ streams, audio, floating, blocked, onChange, onOnly, onMuteAll,
     <div role="group" aria-label="Sound" className="sticky bottom-2 z-20 rounded-card border border-line bg-panel/90 p-1.5 shadow-lg shadow-black/30 backdrop-blur">
       <MutedNote streams={streams} blocked={blocked} onDismiss={onDismiss} className="mb-1.5" />
       <div className="flex items-center gap-2">
-        <span className="hidden shrink-0 items-center gap-1.5 pl-1.5 pr-1 text-[12px] font-semibold uppercase tracking-wide text-dim sm:flex">
+        <span className="hidden shrink-0 items-center gap-1.5 pl-1.5 pr-1 text-sm font-semibold text-muted sm:flex">
           <Volume2 className="h-4 w-4" /> Sound
         </span>
         <div className="no-scrollbar flex min-w-0 flex-1 gap-1.5 overflow-x-auto">{streams.map(item)}</div>
@@ -703,9 +704,9 @@ export default function StreamGrid({ initial, live = [], liveMaps = {}, side, ar
 
   if (!streams.length) {
     return (
-      <div className="flex min-h-[220px] w-full flex-col items-center justify-center rounded-card border border-dashed border-line2 bg-panel/40 px-6 text-center sm:aspect-[21/9]">
-        <p className="text-lg font-semibold">No streams on right now</p>
-        <p className="mt-1 text-sm text-muted">They show up here as soon as they go live. Check the schedule for what&apos;s next.</p>
+      <div className="flex w-full flex-col items-center justify-center rounded-card border border-line bg-panel px-5 py-14 text-center sm:py-20">
+        <p className="text-xl font-semibold tracking-[-0.02em]">No streams on right now</p>
+        <p className="mt-2 max-w-[44ch] text-[15px] leading-6 text-muted">They show up here as soon as they go live. Check the schedule for what&apos;s next.</p>
       </div>
     );
   }
@@ -778,7 +779,7 @@ export default function StreamGrid({ initial, live = [], liveMaps = {}, side, ar
               const on = !off.includes(s.id);
               return (
                 <button key={s.id} type="button" onClick={() => toggle(s.id)} aria-pressed={on}
-                  className={`flex shrink-0 items-center gap-2 rounded-full border py-1.5 pl-2 pr-3 text-[13px] font-medium transition-colors ${on ? 'border-line2 bg-panel2 text-ink' : 'border-line text-dim hover:text-muted'}`}>
+                  className={`flex shrink-0 items-center gap-2 min-h-[40px] rounded-full border pl-3 pr-3.5 text-sm font-medium transition-colors ${on ? 'border-line2 bg-panel2 text-ink' : 'border-line text-dim hover:text-muted'}`}>
                   <span className={`h-2 w-2 rounded-full ${on ? dot(s) : 'bg-line2'}`} />
                   {s.title}
                 </button>
@@ -787,15 +788,15 @@ export default function StreamGrid({ initial, live = [], liveMaps = {}, side, ar
           </div>
         )}
         <div className="ml-auto flex gap-1.5">
-          {big && !theaterView && <button type="button" onClick={() => setFocus(null)} className="flex h-9 items-center gap-1.5 rounded-lg border border-line px-3 text-[13px] font-medium text-muted hover:border-line2 hover:text-ink"><LayoutGrid className="h-4 w-4" /> Grid</button>}
+          {big && !theaterView && <button type="button" onClick={() => setFocus(null)} className="flex h-10 items-center gap-1.5 rounded-lg border border-line px-3.5 text-sm font-medium text-muted hover:border-line2 hover:text-ink"><LayoutGrid className="h-4 w-4" /> Grid</button>}
           {shown.length > 0 && (
             <button type="button" onClick={flipTheater} aria-pressed={theater} title={theater ? 'Leave theater mode' : 'Theater mode'}
-              className={`hidden h-9 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-medium transition-colors lg:flex ${theater ? 'border-line2 bg-panel2 text-ink' : 'border-line text-muted hover:border-line2 hover:text-ink'}`}>
+              className={`hidden h-10 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-medium transition-colors lg:flex ${theater ? 'border-line2 bg-panel2 text-ink' : 'border-line text-muted hover:border-line2 hover:text-ink'}`}>
               <MonitorPlay className="h-4 w-4" /> Theater
             </button>
           )}
           {shown.length > 0 && (
-            <button type="button" onClick={() => enter()} className="flex h-9 items-center gap-1.5 rounded-lg border border-line px-3 text-[13px] font-medium text-muted hover:border-line2 hover:text-ink">
+            <button type="button" onClick={() => enter()} className="flex h-10 items-center gap-1.5 rounded-lg border border-line px-3.5 text-sm font-medium text-muted hover:border-line2 hover:text-ink">
               <Expand className="h-4 w-4" /> Full screen
             </button>
           )}
@@ -814,7 +815,7 @@ export default function StreamGrid({ initial, live = [], liveMaps = {}, side, ar
               {blocked.length > 0 && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-amber-400" />}
             </button>
             {big && <button type="button" onClick={() => setFocus(null)} className={railBtn} aria-label="Back to the grid" title="Back to the grid"><LayoutGrid className="h-5 w-5" /></button>}
-            {touch && <span className="px-2 text-[12px] text-white/50 landscape:hidden">Turn your phone sideways for a bigger picture</span>}
+            {touch && <span className="px-2 text-[13px] text-white/60 landscape:hidden">Turn your phone sideways for a bigger picture</span>}
           </div>
         ) : null}
 
@@ -822,7 +823,7 @@ export default function StreamGrid({ initial, live = [], liveMaps = {}, side, ar
           {/* Filling the screen: the streams and the live matches under them, centred together */}
           <div ref={area} className={`min-h-0 min-w-0 flex-1 ${filling ? 'flex flex-col gap-2' : ''}`}>
             {!shown.length ? (
-              <p className="rounded-card border border-dashed border-line2 px-4 py-14 text-center text-sm text-muted">You&apos;ve switched every stream off. Tap one above to bring it back.</p>
+              <p className="rounded-card bg-panel px-4 py-14 text-center text-[15px] text-muted">You&apos;ve switched every stream off. Tap one above to bring it back.</p>
             ) : (
               <div className={gridClass} style={gridStyle}>{tiles}</div>
             )}

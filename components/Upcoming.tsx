@@ -12,7 +12,7 @@ const SAVED = 'wp-countdown';
 
 export function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
-    <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="group inline-flex items-center gap-2 rounded-md py-1 text-sm text-muted hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+    <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="group inline-flex items-center min-h-[44px] gap-2 rounded-md text-[15px] text-muted hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
       <span className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${on ? 'bg-accent' : 'bg-line2'}`}>
         <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-[left] ${on ? 'left-[18px]' : 'left-0.5'}`} />
       </span>
@@ -91,49 +91,49 @@ export default function Upcoming({ matches, now: serverNow, days, title, more, s
 
   return (
     <section>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          {title && <h2 className="text-xl font-semibold tracking-[-0.02em]">{title}</h2>}
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4">
+        <div className="flex flex-wrap items-center gap-x-5">
+          {title && <h2 className="text-section font-semibold tracking-[-0.03em]">{title}</h2>}
           {matches.length > 0 && <Switch on={timer} onChange={toggle} label="Show countdown" />}
         </div>
-        {more && <Link href={more.href} className="inline-flex items-center gap-1 text-sm font-medium text-muted hover:text-ink">{more.label} <ArrowRight className="h-3.5 w-3.5" /></Link>}
+        {more && <Link href={more.href} className="inline-flex min-h-[44px] items-center gap-1.5 text-[15px] font-medium text-muted hover:text-ink">{more.label} <ArrowRight className="h-3.5 w-3.5" /></Link>}
       </div>
 
       {!groups.length ? <Empty title={empty?.title ?? 'Nothing scheduled'} text={empty?.text} /> : (
         <div className="space-y-3">
           {groups.map((g) => (
             <div key={g.key} className={`overflow-hidden rounded-card border bg-panel ${g.key === 'live' ? 'border-live/40' : 'border-line'}`}>
-              <h3 className="flex items-baseline gap-2 border-b border-line px-4 py-2.5">
-                <span className={`text-[13px] font-semibold ${g.key === 'live' ? 'text-live' : ''}`}>{g.name}</span>
-                {g.date && <span className="text-[12px] text-dim" suppressHydrationWarning>{g.date}</span>}
+              <h3 className="flex items-baseline gap-2 border-b border-line px-4 py-3">
+                <span className={`text-base font-semibold ${g.key === 'live' ? 'text-live' : ''}`}>{g.name}</span>
+                {g.date && <span className="text-sm text-dim" suppressHydrationWarning>{g.date}</span>}
               </h3>
-              <div className="no-scrollbar flex snap-x gap-2 overflow-x-auto p-2 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] sm:overflow-visible">
+              <div className="no-scrollbar flex snap-x scroll-px-3 gap-2.5 overflow-x-auto p-3 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(250px,1fr))] sm:overflow-visible">
                 {g.list.map((m) => {
                   const isLive = m.status === 'live';
                   const at = m.match_date ? Date.parse(m.match_date) : NaN;
                   const label = [m.round, m.series_type?.toUpperCase().replace('BO', 'Bo')].filter(Boolean).join(' - ');
                   const pill = isLive
-                    ? <span className="inline-flex items-center gap-1.5 rounded bg-live/15 px-2 py-0.5 text-[12px] font-bold text-live"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-live" />LIVE</span>
+                    ? <span className="inline-flex items-center gap-1.5 rounded bg-live/15 px-2 py-0.5 text-[13px] font-semibold text-live"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-live" />Live</span>
                     : Number.isNaN(at)
-                      ? <span className="rounded bg-panel2 px-2 py-0.5 text-[12px] font-semibold text-muted ring-1 ring-inset ring-line2">TBD</span>
-                      : <span className="rounded bg-panel2 px-2 py-0.5 font-mono text-[12px] font-semibold tabular-nums ring-1 ring-inset ring-line2" suppressHydrationWarning>{timer ? countdown(at - now) : time(m.match_date!)}</span>;
+                      ? <span className="rounded bg-page/60 px-2 py-0.5 text-[13px] font-semibold text-muted ring-1 ring-inset ring-line2">TBD</span>
+                      : <span className="rounded bg-page/60 px-2 py-0.5 font-mono text-[13px] font-semibold tabular-nums ring-1 ring-inset ring-line2" suppressHydrationWarning>{timer ? countdown(at - now) : time(m.match_date!)}</span>;
                   const team = (t: Match['team1'], score: number | undefined, other: number | undefined) => (
                     <span className="flex min-w-0 items-center gap-2.5">
                       <Logo team={t} size={22} />
-                      <span className="min-w-0 flex-1 truncate text-[14px] font-semibold">{t?.name ?? 'TBD'}</span>
-                      {isLive && <span className={`font-mono text-sm font-semibold tabular-nums ${(score ?? 0) < (other ?? 0) ? 'text-accent/50' : 'text-accent'}`}>{score ?? 0}</span>}
+                      <span className="min-w-0 flex-1 break-words text-[15px] font-semibold leading-tight">{t?.name ?? 'TBD'}</span>
+                      {isLive && <span className={`font-mono text-base font-semibold tabular-nums ${(score ?? 0) < (other ?? 0) ? 'text-accent/70' : 'text-accent'}`}>{score ?? 0}</span>}
                     </span>
                   );
                   return (
                     <Link key={m._id} href={`/matches/${m._id}`}
-                      className="flex w-[78%] max-w-[270px] shrink-0 snap-start flex-col gap-2.5 rounded-lg bg-panel2/40 p-3 ring-1 ring-inset ring-line transition-colors hover:bg-panel2 hover:ring-line2 sm:w-auto sm:max-w-none">
-                      <span className="flex items-center justify-between gap-2">
+                      className="flex w-[78%] max-w-[270px] shrink-0 snap-start flex-col gap-2.5 rounded-lg bg-panel2 p-3.5 transition-colors hover:bg-line sm:w-auto sm:max-w-none">
+                      <span className="mb-1 flex items-center justify-between gap-2">
                         {pill}
-                        <span className="min-w-0 truncate text-[12px] text-muted">{label}</span>
+                        <span className="min-w-0 text-right text-[13px] leading-tight text-muted">{label}</span>
                       </span>
                       {team(m.team1, m.series_score_team1, m.series_score_team2)}
                       {team(m.team2, m.series_score_team2, m.series_score_team1)}
-                      {showTournament && tournaments > 1 && <span className="truncate text-[11px] text-dim">{m.tournament?.name}</span>}
+                      {showTournament && tournaments > 1 && <span className="text-[13px] leading-tight text-dim">{m.tournament?.name}</span>}
                     </Link>
                   );
                 })}

@@ -17,6 +17,11 @@ const config: Config = {
         sans: ["var(--font-geist-sans)", "system-ui", "sans-serif"],
         mono: ["var(--font-geist-mono)", "ui-monospace", "monospace"],
       },
+      // Headings that grow smoothly with the screen instead of jumping at a breakpoint
+      fontSize: {
+        title: ["clamp(2.25rem, 1.65rem + 2.4vw, 3.5rem)", { lineHeight: "1.05" }], // page titles: 36px on phones, 56px on desktops
+        section: ["clamp(1.375rem, 1.2rem + 0.6vw, 1.75rem)", { lineHeight: "1.2" }], // 22px to 28px
+      },
       borderRadius: { card: "12px" },
       keyframes: { "fade-up": { from: { opacity: "0", transform: "translateY(10px)" }, to: { opacity: "1", transform: "none" } } },
       animation: { "fade-up": "fade-up .5s cubic-bezier(.22,.61,.36,1) both" },

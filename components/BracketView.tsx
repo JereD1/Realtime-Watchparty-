@@ -131,8 +131,8 @@ export default function BracketView({ bracket, teams, matches }: { bracket: Brac
       return (
         <span className={`flex items-center gap-2 px-3 py-2 ${won ? 'text-ink' : winner ? 'text-muted' : 'text-ink'}`}>
           <Logo team={team} size={20} />
-          <span className={`min-w-0 flex-1 truncate text-sm ${won ? 'font-semibold' : ''}`}>{team?.name ?? 'TBD'}</span>
-          {played && <span className={`font-mono text-sm tabular-nums ${won ? 'font-semibold text-accent' : 'text-accent/50'}`}>{score ?? 0}</span>}
+          <span className={`min-w-0 flex-1 truncate text-[15px] ${won ? 'font-semibold' : ''}`}>{team?.name ?? 'TBD'}</span>
+          {played && <span className={`font-mono text-[15px] tabular-nums ${won ? 'font-semibold text-accent' : 'text-accent/70'}`}>{score ?? 0}</span>}
         </span>
       );
     };
@@ -150,8 +150,8 @@ export default function BracketView({ bracket, teams, matches }: { bracket: Brac
   };
 
   const columns = (cols: Column[]) => cols.map((c) => (
-    <div key={c.key} className="flex w-[230px] shrink-0 flex-col">
-      <p className="mb-3 truncate text-[12px] font-medium text-dim">{c.label}</p>
+    <div key={c.key} className="flex w-[248px] shrink-0 flex-col">
+      <p className="mb-3 truncate text-sm font-medium text-muted">{c.label}</p>
       <div className="flex flex-1 flex-col justify-around gap-4">{c.slots.map(card)}</div>
     </div>
   ));
@@ -160,7 +160,7 @@ export default function BracketView({ bracket, teams, matches }: { bracket: Brac
 
   return (
     <section>
-      {bracket.subtitle && <h3 className="mb-3 text-[15px] font-semibold">{bracket.subtitle}</h3>}
+      {bracket.subtitle && <h3 className="mb-4 text-lg font-semibold">{bracket.subtitle}</h3>}
       <div className="no-scrollbar overflow-x-auto pb-2">
         <div ref={root} className="relative w-max">
           <svg className="pointer-events-none absolute left-0 top-0" width={size.w} height={size.h} aria-hidden>

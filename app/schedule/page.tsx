@@ -34,11 +34,11 @@ export default async function SchedulePage({ searchParams }: Props) {
     if (ss) p.set('show', ss);
     return `/schedule${p.size ? `?${p}` : ''}`;
   };
-  const chip = (on: boolean) => `whitespace-nowrap rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors ${on ? 'bg-panel2 text-ink shadow-[inset_0_0_0_1px_rgb(var(--line2))]' : 'text-muted hover:text-ink'}`;
+  const chip = (on: boolean) => `inline-flex h-10 items-center whitespace-nowrap rounded-md px-3.5 text-sm font-medium transition-colors ${on ? 'bg-panel2 text-ink shadow-[inset_0_0_0_1px_rgb(var(--line2))]' : 'text-muted hover:text-ink'}`;
 
   return (
     <main className="mx-auto max-w-7xl px-4 pb-10 pt-8 sm:px-6 sm:pt-12">
-      <h1 className="text-4xl font-semibold tracking-[-0.04em] sm:text-5xl">Schedule</h1>
+      <h1 className="text-title font-semibold tracking-[-0.04em]">Schedule</h1>
       <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex gap-1 self-start rounded-lg border border-line bg-panel p-1">
           <Link href={link({ show: null })} className={chip(!results)}>Upcoming</Link>
@@ -58,11 +58,11 @@ export default async function SchedulePage({ searchParams }: Props) {
         ) : !list.length ? (
           <Empty title="No results yet" />
         ) : (
-          <div className="max-w-4xl space-y-8">
+          <div className="space-y-10">
             {byDay(list).map(([day, ms]) => (
               <section key={day}>
-                <h2 className="mb-3 text-[15px] font-semibold text-muted">{day === 'TBD' ? 'Date to be confirmed' : <LocalTime iso={`${day}T12:00:00Z`} style="day" />}</h2>
-                <div className="space-y-2">{ms.map((m) => <MatchRow key={m._id} m={m} showTournament={!picked} timeOnly />)}</div>
+                <h2 className="mb-3 text-lg font-semibold tracking-[-0.01em]">{day === 'TBD' ? 'Date to be confirmed' : <LocalTime iso={`${day}T12:00:00Z`} style="day" />}</h2>
+                <div className="grid grid-cols-[minmax(0,1fr)] gap-2.5 lg:grid-cols-2">{ms.map((m) => <MatchRow key={m._id} m={m} showTournament={!picked} timeOnly />)}</div>
               </section>
             ))}
           </div>

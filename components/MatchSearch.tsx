@@ -45,10 +45,10 @@ export default function MatchSearch({ matches, initial = '' }: { matches: Match[
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-dim" aria-hidden />
           <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search for a team" autoComplete="off" spellCheck={false}
             onKeyDown={(e) => { if (e.key === 'Escape') setQuery(''); }}
-            className="h-11 w-full rounded-lg border border-line bg-panel pl-10 pr-11 text-base text-ink placeholder:text-dim transition-colors focus:border-accent focus:outline-none sm:text-sm [&::-webkit-search-cancel-button]:hidden" />
+            className="h-11 w-full rounded-lg border border-line bg-panel pl-10 pr-11 text-base text-ink placeholder:text-dim transition-colors focus:border-accent focus:outline-none sm:text-[15px] [&::-webkit-search-cancel-button]:hidden" />
           {query && (
             <button type="button" onClick={() => setQuery('')} aria-label="Clear the search"
-              className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-muted transition-colors hover:bg-white/5 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+              className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-muted transition-colors hover:bg-white/5 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
               <X className="h-4 w-4" />
             </button>
           )}
@@ -65,7 +65,7 @@ export default function MatchSearch({ matches, initial = '' }: { matches: Match[
         <div className="mb-4 flex flex-wrap gap-2">
           {found.slice(0, 8).map((t) => (
             <button key={t._id} type="button" onClick={() => setQuery(t.name)}
-              className="inline-flex h-9 items-center gap-2 rounded-lg border border-line bg-panel px-3 text-sm font-medium text-muted transition-colors hover:border-line2 hover:text-ink">
+              className="inline-flex h-10 items-center gap-2 rounded-lg border border-line bg-panel px-3 text-sm font-medium text-muted transition-colors hover:border-line2 hover:text-ink">
               <Logo team={t} size={18} /> {t.name}
             </button>
           ))}
@@ -73,7 +73,7 @@ export default function MatchSearch({ matches, initial = '' }: { matches: Match[
       )}
 
       {shown.length ? (
-        <div className="space-y-2">{shown.map((m) => <MatchRow key={m._id} m={m} />)}</div>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-2.5 lg:grid-cols-2">{shown.map((m) => <MatchRow key={m._id} m={m} />)}</div>
       ) : (
         <Empty title={`No matches for “${query.trim()}”`} text="Check the spelling, or search for another team." />
       )}

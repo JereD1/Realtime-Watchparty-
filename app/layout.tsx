@@ -44,11 +44,11 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <LiveUpdates shown={version} />
         <PageViews />
         {children}
-        <footer className="mt-24 border-t border-line">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-[13px] text-dim sm:px-6 lg:[html[data-theater]_&]:max-w-[1760px]">
+        <footer className="mt-16 border-t border-line sm:mt-24">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 text-sm text-muted sm:px-6 lg:[html[data-theater]_&]:max-w-[1760px]">
             <p>Watch Party</p>
             <p>
-              Data from <a href="https://www.realtimeprod.com" className="text-muted hover:text-ink">Realtime Production</a>
+              Data from <a href="https://www.realtimeprod.com" className="inline-flex min-h-[44px] items-center font-medium text-ink hover:underline">Realtime Production</a>
             </p>
           </div>
         </footer>

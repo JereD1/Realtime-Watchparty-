@@ -40,11 +40,12 @@ export default async function MatchPage({ params }: Props) {
   const played = m.status === 'live' || m.status === 'completed';
 
   return (
-    <main className="mx-auto max-w-5xl px-4 pb-10 pt-6 sm:px-6 sm:pt-10">
-      <Link href={`/tournaments/${m.tournament?._id}`} className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink"><ArrowLeft className="h-4 w-4" /> {m.tournament?.name}</Link>
+    <main className="mx-auto max-w-7xl px-4 pb-10 pt-4 sm:px-6 sm:pt-10">
+      <Link href={`/tournaments/${m.tournament?._id}`} className="inline-flex min-h-[44px] items-center gap-1.5 text-[15px] text-muted hover:text-ink"><ArrowLeft className="h-4 w-4 shrink-0" /> {m.tournament?.name}</Link>
 
-      <section className="mt-4 rounded-card border border-line bg-panel p-5 sm:p-8">
-        <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-[13px] text-muted">
+      <section className="mt-3 rounded-card border border-line bg-panel px-4 py-6 sm:p-8">
+        <h1 className="sr-only">{m.team1?.name ?? 'TBD'} vs {m.team2?.name ?? 'TBD'}</h1>
+        <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-sm text-muted">
           {[m.round, m.series_type?.toUpperCase()].filter(Boolean).join(' · ')}
           {m.match_date && <LocalTime iso={m.match_date} />}
           <Status status={m.status} />
@@ -54,11 +55,11 @@ export default async function MatchPage({ params }: Props) {
             team ? (
               <div key={i} className="flex flex-col items-center gap-2 text-center">
                 <Logo team={team} size={64} />
-                <span className="w-full break-words text-[15px] font-semibold sm:text-lg">{team.name}</span>
+                <span className="w-full break-words text-base font-semibold leading-tight sm:text-xl">{team.name}</span>
               </div>
             ) : (
               <div key={i} className="font-mono text-4xl font-semibold tabular-nums text-accent sm:text-5xl">
-                {played ? <><span className={(m.series_score_team1 ?? 0) < (m.series_score_team2 ?? 0) ? 'text-accent/50' : ''}>{m.series_score_team1 ?? 0}</span><span className="px-2 text-dim">–</span><span className={(m.series_score_team2 ?? 0) < (m.series_score_team1 ?? 0) ? 'text-accent/50' : ''}>{m.series_score_team2 ?? 0}</span></> : <span className="text-2xl text-dim">vs</span>}
+                {played ? <><span className={(m.series_score_team1 ?? 0) < (m.series_score_team2 ?? 0) ? 'text-accent/70' : ''}>{m.series_score_team1 ?? 0}</span><span className="px-2 text-dim">–</span><span className={(m.series_score_team2 ?? 0) < (m.series_score_team1 ?? 0) ? 'text-accent/70' : ''}>{m.series_score_team2 ?? 0}</span></> : <span className="text-2xl text-dim">vs</span>}
               </div>
             ),
           )}
@@ -72,8 +73,8 @@ export default async function MatchPage({ params }: Props) {
           return (
             <section key={mm._id} className="overflow-hidden rounded-card border border-line bg-panel">
               <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
-                <p className="font-semibold">Map {mm.map_number}{mm.map_name ? ` · ${mm.map_name}` : ''}{mm.game_mode ? <span className="font-normal text-muted"> · {mm.game_mode}</span> : null}</p>
-                <p className="font-mono text-sm tabular-nums text-accent">{mm.team1_score ?? 0} – {mm.team2_score ?? 0}{winner && <span className="ml-2 font-sans text-muted">{winner.name} won</span>}</p>
+                <h2 className="text-base font-semibold">Map {mm.map_number}{mm.map_name ? ` · ${mm.map_name}` : ''}{mm.game_mode ? <span className="font-normal text-muted"> · {mm.game_mode}</span> : null}</h2>
+                <p className="font-mono text-[15px] tabular-nums text-accent">{mm.team1_score ?? 0} – {mm.team2_score ?? 0}{winner && <span className="ml-2 font-sans text-muted">{winner.name} won</span>}</p>
               </header>
               {rows.length ? (
                 <div className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-2">
@@ -81,28 +82,28 @@ export default async function MatchPage({ params }: Props) {
                     const mine = rows.filter((s) => s.team_id === team._id).sort((a, b) => (b.kills ?? 0) - (a.kills ?? 0));
                     return (
                       <div key={team._id} className="overflow-x-auto border-line lg:first:border-r">
-                        <table className="w-full min-w-[320px] table-fixed text-sm">
-                          <thead className="text-[11px] uppercase tracking-wider text-dim">
-                            <tr><th className="px-4 py-2 text-left font-medium"><span className="flex items-center gap-2 normal-case tracking-normal text-muted"><Logo team={team} size={18} />{team.name}</span></th><th className="w-11 px-2 py-2 text-right font-medium">K</th><th className="w-11 px-2 py-2 text-right font-medium">D</th><th className="w-11 px-2 py-2 text-right font-medium">A</th><th className="w-16 px-4 py-2 text-right font-medium">K/D</th></tr>
+                        <table className="w-full min-w-[320px] table-fixed text-[15px]">
+                          <thead className="text-[13px] text-muted">
+                            <tr><th className="px-4 py-2 text-left font-medium"><span className="flex items-center gap-2 text-[15px] font-semibold text-ink"><Logo team={team} size={18} />{team.name}</span></th><th className="w-11 px-2 py-2 text-right font-medium">K</th><th className="w-11 px-2 py-2 text-right font-medium">D</th><th className="w-11 px-2 py-2 text-right font-medium">A</th><th className="w-16 px-4 py-2 text-right font-medium">K/D</th></tr>
                           </thead>
                           <tbody>
                             {mine.map((s) => (
                               <tr key={s._id} className="border-t border-line">
-                                <td className="px-4 py-2"><span className="font-medium">{who.get(s.player_id)?.name ?? 'Player'}</span>{s.mvp && <span className="ml-2 rounded bg-accent/20 px-1.5 py-0.5 text-[10px] font-bold text-accent">MVP</span>}</td>
+                                <td className="break-words px-4 py-2.5"><span className="font-medium">{who.get(s.player_id)?.name ?? 'Player'}</span>{s.mvp && <span className="ml-2 rounded bg-accent/20 px-1.5 py-0.5 text-[13px] font-semibold text-accent">MVP</span>}</td>
                                 <td className="px-2 py-2 text-right font-mono tabular-nums">{s.kills ?? 0}</td>
                                 <td className="px-2 py-2 text-right font-mono tabular-nums text-muted">{s.deaths ?? 0}</td>
                                 <td className="px-2 py-2 text-right font-mono tabular-nums text-muted">{s.assists ?? 0}</td>
                                 <td className="px-4 py-2 text-right font-mono tabular-nums">{((s.kills ?? 0) / Math.max(1, s.deaths ?? 0)).toFixed(2)}</td>
                               </tr>
                             ))}
-                            {!mine.length && <tr><td colSpan={5} className="px-4 py-3 text-[13px] text-dim">No stats entered</td></tr>}
+                            {!mine.length && <tr><td colSpan={5} className="px-4 py-3 text-sm text-muted">No stats entered</td></tr>}
                           </tbody>
                         </table>
                       </div>
                     );
                   })}
                 </div>
-              ) : <p className="px-4 py-3 text-[13px] text-dim">No player stats for this map yet.</p>}
+              ) : <p className="px-4 py-3 text-sm text-muted">No player stats for this map yet.</p>}
             </section>
           );
         })}

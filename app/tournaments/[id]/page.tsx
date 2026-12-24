@@ -34,11 +34,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 function Table({ title, rows, teams }: { title: string; rows: Row[]; teams: Map<string, Team> }) {
   return (
     <section className="overflow-hidden rounded-card border border-line bg-panel">
-      <h3 className="border-b border-line px-4 py-3 text-[15px] font-semibold">{title}</h3>
+      <h3 className="border-b border-line px-4 py-3 text-base font-semibold">{title}</h3>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[420px] text-sm">
-          <thead className="text-[11px] uppercase tracking-wider text-dim">
-            <tr><th className="w-8 px-3 py-2 text-left font-medium">#</th><th className="px-2 py-2 text-left font-medium">Team</th><th className="px-2 py-2 text-right font-medium">P</th><th className="px-2 py-2 text-right font-medium">W</th><th className="px-2 py-2 text-right font-medium">L</th><th className="px-3 py-2 text-right font-medium">Maps</th></tr>
+        <table className="w-full text-[15px]">
+          <thead className="text-[13px] text-muted">
+            <tr><th className="w-8 px-3 py-2 text-left font-medium">#</th><th className="px-2 py-2 text-left font-medium">Team</th><th className="px-1.5 py-2.5 text-right font-medium sm:px-3">P</th><th className="px-1.5 py-2.5 text-right font-medium sm:px-3">W</th><th className="px-1.5 py-2.5 text-right font-medium sm:px-3">L</th><th className="px-3 py-2 text-right font-medium">Maps</th></tr>
           </thead>
           <tbody>
             {rows.map((r, i) => {
@@ -46,10 +46,10 @@ function Table({ title, rows, teams }: { title: string; rows: Row[]; teams: Map<
               return (
                 <tr key={r.team_id} className="border-t border-line">
                   <td className="px-3 py-2.5 font-mono text-dim">{i + 1}</td>
-                  <td className="px-2 py-2.5"><span className="flex items-center gap-2.5"><Logo team={team} size={22} /><span className="truncate font-medium">{team?.name ?? 'Team'}</span></span></td>
-                  <td className="px-2 py-2.5 text-right font-mono tabular-nums text-muted">{r.played}</td>
-                  <td className="px-2 py-2.5 text-right font-mono tabular-nums">{r.wins}</td>
-                  <td className="px-2 py-2.5 text-right font-mono tabular-nums text-muted">{r.losses}</td>
+                  <td className="px-2 py-2.5"><span className="flex items-center gap-2.5"><Logo team={team} size={24} /><span className="min-w-0 font-medium leading-tight [overflow-wrap:anywhere]">{team?.name ?? 'Team'}</span></span></td>
+                  <td className="px-1.5 py-2.5 text-right sm:px-3 font-mono tabular-nums text-muted">{r.played}</td>
+                  <td className="px-1.5 py-2.5 text-right sm:px-3 font-mono tabular-nums">{r.wins}</td>
+                  <td className="px-1.5 py-2.5 text-right sm:px-3 font-mono tabular-nums text-muted">{r.losses}</td>
                   <td className="px-3 py-2.5 text-right font-mono tabular-nums text-muted">{r.mapWins}–{r.mapLosses}</td>
                 </tr>
               );
@@ -129,22 +129,22 @@ export default async function TournamentPage({ params, searchParams }: Props) {
         {t.header_image && <img src={t.header_image} alt="" className="absolute inset-0 h-full w-full object-cover opacity-25" />}
         <div className="absolute inset-0 bg-gradient-to-t from-page via-page/70 to-page/30" />
         <div className="relative mx-auto max-w-7xl px-4 pb-6 pt-10 sm:px-6 sm:pt-16">
-          <p className="text-[13px] font-medium text-accent">{t.status === 'live' ? <span className="text-live">Live now</span> : <span className="capitalize">{t.status}</span>}</p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-[-0.04em] sm:text-5xl">{t.name}</h1>
-          <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
+          <p className="text-sm font-semibold text-accent">{t.status === 'live' ? <span className="text-live">Live now</span> : <span className="capitalize">{t.status}</span>}</p>
+          <h1 className="mt-2 break-words text-title font-semibold tracking-[-0.04em]">{t.name}</h1>
+          <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[15px] leading-7 text-muted">
             {t.game && <span>{t.game}</span>}
             {t.start_date && <span><LocalTime iso={`${t.start_date.slice(0, 10)}T12:00:00Z`} style="day" />{t.end_date && t.end_date !== t.start_date ? <> – <LocalTime iso={`${t.end_date.slice(0, 10)}T12:00:00Z`} style="day" /></> : null}</span>}
-            {prizes?.rows.length ? <Link href={`/tournaments/${id}?tab=prizes`} className="font-mono text-accent hover:text-ink">{money(total(prizes.rows), prizes.currency)}</Link> : t.prize_pool ? <span className="font-mono text-accent">${t.prize_pool.toLocaleString('en-US')}</span> : null}
+            {prizes?.rows.length ? <Link href={`/tournaments/${id}?tab=prizes`} className="-my-2 inline-flex min-h-[44px] items-center font-mono text-accent hover:text-ink">{money(total(prizes.rows), prizes.currency)}</Link> : t.prize_pool ? <span className="font-mono text-accent">${t.prize_pool.toLocaleString('en-US')}</span> : null}
           </p>
-          <nav className="no-scrollbar mt-6 flex gap-1 overflow-x-auto" aria-label="Sections">
+          <nav className="mt-6 grid grid-cols-3 gap-1 sm:-ml-4 sm:flex" aria-label="Sections">
             {TABS.map(([k, label]) => (
               <Link key={k} href={`/tournaments/${id}${k === 'matches' ? '' : `?tab=${k}`}`} aria-current={tab === k ? 'page' : undefined}
-                className={`whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${tab === k ? 'bg-panel2 text-ink' : 'text-muted hover:text-ink'}`}>{label}</Link>
+                className={`inline-flex h-11 items-center justify-center whitespace-nowrap rounded-lg px-4 text-[15px] font-medium transition-colors ${tab === k ? 'bg-panel2 text-ink' : 'text-muted hover:text-ink'}`}>{label}</Link>
             ))}
           </nav>
         </div>
       </header>
-      <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">{body}</div>
+      <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 sm:pt-8">{body}</div>
     </main>
   );
 }
