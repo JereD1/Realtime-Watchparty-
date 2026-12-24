@@ -3,6 +3,7 @@ import { SITE_IMAGE, share } from '@/lib/share';
 import Link from 'next/link';
 import { Empty } from '@/components/bits';
 import { getTournaments } from '@/lib/realtime';
+import { wide } from '@/lib/image-url';
 
 export const metadata: Metadata = share('Tournaments', 'The tournaments on Watch Party, with their schedules, groups, brackets, stats and prizes.', '/tournaments', undefined, SITE_IMAGE);
 export const revalidate = 60;
@@ -21,7 +22,7 @@ export default async function TournamentsPage() {
               <Link href={`/tournaments/${t._id}`} className="group block overflow-hidden rounded-card border border-line bg-panel transition-colors hover:border-line2">
                 <span className="relative block aspect-[16/9] bg-panel2">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {t.header_image && <img src={t.header_image} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]" />}
+                  {t.header_image && <img {...wide(t.header_image, '(min-width: 1024px) 400px, (min-width: 640px) 50vw, 100vw')} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]" />}
                   {t.status === 'live' && <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-1 text-[13px] font-semibold text-live"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-live" /> Live</span>}
                 </span>
                 <span className="block p-4">

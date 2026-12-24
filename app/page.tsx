@@ -9,6 +9,7 @@ import { Empty, MatchRow } from '@/components/bits';
 import { getMaps, getMatches, getTournaments, order, type MatchMap } from '@/lib/realtime';
 import { liveStreams } from '@/lib/streams';
 import { share } from '@/lib/share';
+import { sized } from '@/lib/image-url';
 
 export const revalidate = 30;
 
@@ -49,6 +50,7 @@ export default async function WatchPage() {
 
   return (
     <main className="mx-auto max-w-7xl px-4 pb-10 pt-5 sm:px-6 sm:pt-8 lg:[html[data-theater]_&]:max-w-[1760px]">
+      <h1 className="sr-only">Watch Party{current ? `: ${current.name}` : ''}</h1>
       <StreamGrid initial={streams} live={live} liveMaps={liveMaps} side={rail} panels={panels}
         art={(tournaments.find((t) => t.status === 'live' && t.header_image) ?? tournaments.find((t) => t.header_image))?.header_image} />
 
@@ -82,7 +84,7 @@ export default async function WatchPage() {
                   <Link href={`/tournaments/${t._id}`} className="flex items-center gap-3 rounded-card border border-line bg-panel p-3 transition-colors hover:border-line2">
                     {t.header_image ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={t.header_image} alt="" className="h-12 w-20 shrink-0 rounded-md object-cover" loading="lazy" />
+                      <img src={sized(t.header_image, 80)} alt="" className="h-12 w-20 shrink-0 rounded-md object-cover" loading="lazy" />
                     ) : <span className="h-12 w-20 shrink-0 rounded-md bg-panel2" />}
                     <span className="min-w-0 flex-1">
                       <span className="block break-words font-semibold leading-snug">{t.name}</span>

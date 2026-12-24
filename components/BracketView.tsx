@@ -160,7 +160,7 @@ export default function BracketView({ bracket, teams, matches }: { bracket: Brac
 
   return (
     <section>
-      {bracket.subtitle && <h3 className="mb-4 text-lg font-semibold">{bracket.subtitle}</h3>}
+      {bracket.subtitle && <h2 className="mb-4 text-lg font-semibold">{bracket.subtitle}</h2>}
       <div className="no-scrollbar overflow-x-auto pb-2">
         <div ref={root} className="relative w-max">
           <svg className="pointer-events-none absolute left-0 top-0" width={size.w} height={size.h} aria-hidden>

@@ -15,6 +15,7 @@ import type { Match, MatchMap } from '@/lib/realtime';
 import { Logo, Status } from './bits';
 import type { Panel } from './WatchPanels';
 import { afterMute, audioCommands, PLAYER_ORIGIN, readAudio, shouldJumpToLive, youtubeListening, youtubeToLive, type Audio, type LiveTrack } from '@/lib/player-audio';
+import { sized } from '@/lib/image-url';
 
 const REFRESH_MS = 60_000;
 // Phones: one column. Bigger screens: as many as the number of streams needs.
@@ -805,7 +806,7 @@ export default function StreamGrid({ initial, live = [], liveMaps = {}, side, ar
 
       <div ref={stage} tabIndex={filling ? -1 : undefined} className={filling ? 'fixed inset-0 z-[100] !m-0 flex flex-col bg-black text-white outline-none landscape:flex-row' : ''}>
         {/* Inside the stage, so it's there in real full screen too (only the stage shows then) */}
-        {filling && art && <div className="wp-stage-backdrop" aria-hidden><div style={{ backgroundImage: `url("${art.replace(/"/g, '%22')}")` }} /></div>}
+        {filling && art && <div className="wp-stage-backdrop" aria-hidden><div style={{ backgroundImage: `url("${sized(art, 320).replace(/"/g, '%22')}")` }} /></div>}
         {filling ? (
           <div className="flex shrink-0 items-center gap-1 p-1.5 landscape:flex-col">
             <button type="button" onClick={leave} className={railBtn} aria-label="Leave full screen" title="Leave full screen"><Minimize2 className="h-5 w-5" /></button>

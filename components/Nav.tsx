@@ -18,7 +18,7 @@ export default function Nav() {
       <div className="mx-auto flex h-14 max-w-7xl items-center gap-3 px-4 sm:gap-6 sm:px-6 lg:[html[data-theater]_&]:max-w-[1760px]">
         <Link href="/" className="-ml-2 flex h-11 shrink-0 items-center gap-2 rounded-lg px-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
           <Mark size={28} />
-          <span className="hidden text-[15px] font-semibold tracking-[-0.02em] min-[440px]:inline">Watch Party</span>
+          <span className="sr-only text-[15px] font-semibold tracking-[-0.02em] min-[440px]:not-sr-only">Watch Party</span>
         </Link>
         <div className="no-scrollbar ml-auto flex gap-0.5 overflow-x-auto min-[360px]:gap-1 sm:ml-0">
           {LINKS.map((l) => (

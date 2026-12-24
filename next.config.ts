@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   outputFileTracingRoot: __dirname,
-  images: { remotePatterns: [{ protocol: "https", hostname: "res.cloudinary.com" }] },
+  poweredByHeader: false,
   async headers() {
     return [
       {
@@ -12,6 +12,10 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
           { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          // Files are only ever used as what we say they are
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          // Nothing here, the players included, needs these
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
         ],
       },
     ];

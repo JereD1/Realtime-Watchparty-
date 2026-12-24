@@ -2,12 +2,13 @@
 import Link from 'next/link';
 import type { Match, MatchTeam } from '@/lib/realtime';
 import LocalTime from './LocalTime';
+import { sized } from '@/lib/image-url';
 
 export function Logo({ team, size = 28 }: { team?: { name?: string; logo_url?: string | null } | null; size?: number }) {
   const name = team?.name ?? '?';
   return team?.logo_url ? (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={team.logo_url} alt="" width={size} height={size} loading="lazy" className="shrink-0 rounded-md object-contain" style={{ width: size, height: size }} />
+    <img src={sized(team.logo_url, size)} alt="" width={size} height={size} loading="lazy" className="shrink-0 rounded-md object-contain" style={{ width: size, height: size }} />
   ) : (
     <span className="flex shrink-0 items-center justify-center rounded-md bg-panel2 text-[13px] font-bold text-muted" style={{ width: size, height: size }}>{name.charAt(0).toUpperCase()}</span>
   );

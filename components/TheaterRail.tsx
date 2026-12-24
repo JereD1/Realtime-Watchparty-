@@ -6,6 +6,7 @@ import { ArrowRight } from 'lucide-react';
 import type { Match, Tournament } from '@/lib/realtime';
 import { Logo } from './bits';
 import LocalTime from './LocalTime';
+import { sized } from '@/lib/image-url';
 
 const box = 'rounded-card border border-line bg-panel p-4';
 
@@ -95,7 +96,7 @@ export default function TheaterRail({ live, next, recent, tournament }: { live: 
         <Link href={`/tournaments/${tournament._id}`} className={`${box} flex items-center gap-3 !p-3 transition-colors hover:border-line2`}>
           {tournament.header_image
             // eslint-disable-next-line @next/next/no-img-element
-            ? <img src={tournament.header_image} alt="" className="h-12 w-20 shrink-0 rounded-md object-cover" loading="lazy" />
+            ? <img src={sized(tournament.header_image, 80)} alt="" className="h-12 w-20 shrink-0 rounded-md object-cover" loading="lazy" />
             : <span className="h-12 w-20 shrink-0 rounded-md bg-panel2" />}
           <span className="min-w-0 flex-1">
             <span className="line-clamp-2 text-sm font-semibold leading-snug">{tournament.name}</span>

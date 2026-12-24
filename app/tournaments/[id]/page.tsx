@@ -15,6 +15,7 @@ import { money, placeShort, placesOf, total } from '@/lib/prize-rules';
 import { getPrizes } from '@/lib/prizes';
 import { clip, share } from '@/lib/share';
 import { dates, prize } from '@/lib/og';
+import { wide } from '@/lib/image-url';
 
 export const revalidate = 30;
 
@@ -34,7 +35,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 function Table({ title, rows, teams }: { title: string; rows: Row[]; teams: Map<string, Team> }) {
   return (
     <section className="overflow-hidden rounded-card border border-line bg-panel">
-      <h3 className="border-b border-line px-4 py-3 text-base font-semibold">{title}</h3>
+      <h2 className="border-b border-line px-4 py-3 text-base font-semibold">{title}</h2>
       <div className="overflow-x-auto">
         <table className="w-full text-[15px]">
           <thead className="text-[13px] text-muted">
@@ -126,7 +127,7 @@ export default async function TournamentPage({ params, searchParams }: Props) {
     <main className="pb-10">
       <header className="relative overflow-hidden border-b border-line">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {t.header_image && <img src={t.header_image} alt="" className="absolute inset-0 h-full w-full object-cover opacity-25" />}
+        {t.header_image && <img {...wide(t.header_image, '100vw')} fetchPriority="high" alt="" className="absolute inset-0 h-full w-full object-cover opacity-25" />}
         <div className="absolute inset-0 bg-gradient-to-t from-page via-page/70 to-page/30" />
         <div className="relative mx-auto max-w-7xl px-4 pb-6 pt-10 sm:px-6 sm:pt-16">
           <p className="text-sm font-semibold text-accent">{t.status === 'live' ? <span className="text-live">Live now</span> : <span className="capitalize">{t.status}</span>}</p>

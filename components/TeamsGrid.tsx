@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Logo } from './bits';
 import { Switch } from './Upcoming';
+import { sized } from '@/lib/image-url';
 
 export type TeamCard = {
   id: string; name: string; logo_url?: string | null;
@@ -58,7 +59,7 @@ export default function TeamsGrid({ teams }: { teams: TeamCard[] }) {
                     <li key={p.id} className="flex items-center gap-2.5 py-1.5">
                       {p.photo ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={p.photo} alt="" width={24} height={24} loading="lazy" className="h-7 w-7 shrink-0 rounded-full bg-panel2 object-cover" />
+                        <img src={sized(p.photo, 28)} alt="" width={24} height={24} loading="lazy" className="h-7 w-7 shrink-0 rounded-full bg-panel2 object-cover" />
                       ) : <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-panel2 text-[13px] font-semibold text-muted">{p.name.charAt(0).toUpperCase()}</span>}
                       <span className="min-w-0 break-words text-[15px]">{p.name}</span>
                     </li>
